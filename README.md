@@ -1,0 +1,13 @@
+# PinParty Launcher
+
+[Open and install in Chrome or Edge](https://jugaddict.github.io/PinParty-Launcher/)
+
+Online Windows web app for Peggle Nights. Use Install launcher or the browser's install menu, then open it from Start. Close Nights and select the folder containing PeggleNights.exe. The app requests folder access each time you check maps. It only writes catalogued .pak files in levelpacks. Unknown versions are preserved. Local files are never uploaded.
+
+The app checks for an existing Moonfall mod, Haggle and cache. This cannot verify gameplay. It does not install programs or mods, launch the game, or capture scores. Open the lobby, verify the map there and choose the board in Quick Play. If folder access is blocked, use the lobby’s manual map option. Uninstall through the browser’s app settings. Maps remain installed.
+
+## Releases
+
+GitHub Pages serves docs from the stable branch. Develop on main. Run node test.mjs and node --check docs/app.mjs using Node 24. Review changes before fast-forwarding stable and tagging the reviewed commit. Bump both docs/version.json and docs/app.mjs for each release. Keep the map catalog synchronized with the lobby and verify hashes against approved data before promotion.
+
+Installed clients load online on startup and check version.json every ten minutes while open. Map writes require a folder selection. No offline cache or remote code downloads from release attachments. To revert, publish the previous source with a new version.
