@@ -1,0 +1,46 @@
+# Builds a tagged version, tests and scans it, then prepares a draft. Players get nothing until Jon publishes the draft.
+name: Prepare release
+on:
+  push:
+    tags: ['v[1-9]*.*.*']
+permissions:
+  contents: read
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || exit 1
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+  draft:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: release, path: release }
+      # Lets anyone confirm the installer was built here, from this source: gh attestation verify <file> -R Jugaddict/PinParty-Launcher
+      - uses: actions/attest-build-provenance@8beda2b7ed98355c0e97c0a63bec38ae472e66c4 # v4
+        with: { subject-path: 'release/*' }
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '/^## /{p=($2==v);next} p' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "Add a '## $VERSION' section to CHANGELOG.md"; exit 1; }
+          args=(); [[ "$VERSION" == *-* ]] && args+=(--prerelease)
+          gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "PinParty $VERSION" --notes-file notes.md "${args[@]}"

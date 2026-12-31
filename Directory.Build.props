@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>10</LangVersion>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version Condition="'$(PinPartyVersion)' != ''">$(PinPartyVersion)</Version>
+    <Company>PinParty</Company>
+    <Product>PinParty</Product>
+    <Copyright>PinParty contributors</Copyright>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

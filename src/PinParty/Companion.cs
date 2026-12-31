@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Microsoft.Win32;
+using PinParty.Core;
+
+namespace PinParty
+{
+    /// <summary>The state of one game on this PC, as shown to the player and reported to the website.</summary>
+    sealed class GameState
+    {
+        public Edition Edition;
+        public string Folder;
+        public ContentReport Content;
+        public bool Ready => Folder != null && Content != null && Content.Ready;
+    }
+
+    /// <summary>Finds the games and keeps their PinParty content current. No window code here.</summary>
+    sealed class Companion
+    {
+        public static readonly string AppFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+        public static readonly string DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinParty");
+        static readonly string[] GameProcesses = { "Peggle", "PeggleNights", "popcapgame1" };
+
+        public readonly Manifest Manifest = Manifest.Parse(File.ReadAllText(Path.Combine(AppFolder, "content.json")));
+        readonly ContentInstaller installer;
+        volatile List<GameState> games = new List<GameState>();
+
+        public Companion() { installer = new ContentInstaller(Manifest, AppFolder, DataFolder); }
+        public IReadOnlyList<GameState> Games => games;
+
+        public static bool GameRunning()
+        {
+            var running = GameProcesses.SelectMany(Process.GetProcessesByName).ToList();
+            foreach (var process in running) process.Dispose();
+            return running.Count > 0;
+        }
+
+        /// <summary>Detects games, then installs or repairs content. While a game is open it only looks.</summary>
+        public IReadOnlyList<GameState> Refresh()
+        {
+            var libraries = Steam.Libraries(SteamFolders());
+            bool canWrite = !GameRunning();
+            var found = new List<GameState>();
+            foreach (var edition in Edition.All)
+            {
+                var state = new GameState { Edition = edition, Folder = ChosenFolder(edition) ?? Steam.FindGame(edition, libraries) };
+                if (state.Folder != null)
+                {
+                    try { state.Content = canWrite ? installer.Apply(edition, state.Folder) : installer.Verify(edition, state.Folder); }
+                    catch (Exception e) when (Errors.IsFileProblem(e))
+                    {
+                        state.Content = new ContentReport();
+                        state.Content.Problems.Add(e.Message);
+                    }
+                }
+                found.Add(state);
+            }
+            return games = found;
+        }
+
+        public void ChooseFolder(Edition edition, string folder)
+        {
+            if (!edition.IsIn(folder)) throw new IOException("That folder does not contain " + edition.Exe + ".");
+            AtomicFile.Write(FolderSetting(edition), folder);
+        }
+
+        /// <summary>Takes PinParty's files out of every game folder. Used by the uninstaller.</summary>
+        public List<string> RemoveAll()
+        {
+            if (GameRunning()) throw new IOException("Close Peggle first, then uninstall again.");
+            var left = Edition.All.SelectMany(installer.Remove).ToList();
+            foreach (var edition in Edition.All) File.Delete(FolderSetting(edition));
+            return left;
+        }
+
+        static string FolderSetting(Edition edition) => Path.Combine(DataFolder, edition.Id + ".folder");
+
+        static string ChosenFolder(Edition edition)
+        {
+            var file = FolderSetting(edition);
+            if (!File.Exists(file)) return null;
+            var folder = File.ReadAllText(file).Trim();
+            return edition.IsIn(folder) ? folder : null;
+        }
+
+        static IEnumerable<string> SteamFolders()
+        {
+            yield return Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
+            yield return Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath", null) as string;
+            yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam");
+        }
+    }
+}

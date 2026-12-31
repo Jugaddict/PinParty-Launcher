@@ -1,0 +1,6 @@
+PinParty is an unofficial fan project. It is not affiliated with or endorsed by PopCap Games or Electronic Arts.
+It contains no game files. You need your own copy of each game on Steam.
+
+Moonfall Shrine is an original map made for PinParty.
+
+The installer is made with Inno Setup, copyright Jordan Russell and Martijn Laan. https://jrsoftware.org/files/is/license.txt

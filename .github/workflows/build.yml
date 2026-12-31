@@ -1,0 +1,39 @@
+name: Build and test
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_call:
+    inputs:
+      version: { type: string, required: true }
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false, submodules: true }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 24 }
+      - name: Check the web launcher
+        run: |
+          node test.mjs
+          if ($LASTEXITCODE) { exit 1 }
+          node build-local.mjs --check
+      - name: Test the install and update logic
+        run: dotnet test tests/PinParty.Core.Tests
+      - name: Build the installer
+        run: ./scripts/build.ps1 -Version '${{ inputs.version }}'
+      - name: Scan with Microsoft Defender
+        run: ./scripts/scan.ps1 -Path out/app, out/release
+      - name: Install, update, repair, roll back and uninstall
+        run: ./scripts/test-install.ps1 -ThrowawayMachine
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with: { name: window, path: out/window.png, if-no-files-found: ignore, retention-days: 7 }
+      # Only a release run passes the scanned files on. Ordinary builds publish no programs.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: inputs.version
+        with: { name: release, path: out/release, if-no-files-found: error, retention-days: 1 }
