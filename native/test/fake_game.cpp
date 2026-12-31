@@ -9,6 +9,9 @@
 #include <cstring>
 #include <initializer_list>
 typedef unsigned char* Bytes;
+// Fills the address range that Peggle's code and data occupy. Linked at 0x400000.
+#pragma section(".peggle",read,write,execute)
+__declspec(allocate(".peggle")) static unsigned char image[0x300000]={0};
 static Bytes app,board,logic;
 static HWND wnd;
 static int tile=-1,phase,ticks,shots;
@@ -58,8 +61,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM l){
 }
 int main(int argc,char** argv){
  locked=argc>1&&!strcmp(argv[1],"--locked");
- for(unsigned p=0x400000;p<0x700000;p+=0x10000)
-  if(!VirtualAlloc((void*)p,0x10000,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE)){say("memory",p);return 1;}
+ if((unsigned)image>0x42E000||(unsigned)image+sizeof image<0x6D0000){say("memory",(int)image);return 1;}
  strcpy((char*)0x6851D0,"Peggle Nights");
  app=(Bytes)calloc(1,0x1000);*(Bytes*)0x6CBE10=app;
  at(app,0x934)=(int)app;at(app,0x878)=(int)app;

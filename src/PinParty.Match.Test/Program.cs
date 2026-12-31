@@ -103,7 +103,7 @@ class Program {
                 if (test == "akari") ok &= heard.Contains("GAME power 3 0\nGAME power 5 0\nGAME turn 0 0\nGAME activate 1 1");
                 if (test == "kat") ok &= heard.Contains("GAME power 0 0") && !heard.Contains("activate");
                 if (!ok) { bad++; Console.WriteLine(heard); }
-                p.Kill(); p.WaitForExit();
+                if (!p.HasExited) p.Kill(); p.WaitForExit();
             }
         }
         Console.WriteLine(bad == 0 ? "PASS stand-in game" : "FAIL stand-in game"); return bad;
