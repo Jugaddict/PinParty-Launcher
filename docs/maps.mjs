@@ -17,14 +17,17 @@ async function fileOrNull(dir,name){
  try{return await (await dir.getFileHandle(name)).getFile()}
  catch(e){if(e.name==='NotFoundError')return null;throw e}
 }
-async function installMap(dir,pack){
+async function installMap(dir,pack,bundled){
  const existing=await fileOrNull(dir,pack.file)
  const before=existing?await fingerprint(existing):null
  if(before===pack.sha256)return 'Verified'
  if(existing&&!pack.previous.includes(before))throw Error('Different '+pack.file+' found. Kept your file.')
+ let data=bundled
+ if(!data){
  const response=await fetch(pack.url,{cache:'no-store',redirect:'error',credentials:'omit'})
  if(!response.ok)throw Error('Download unavailable. Try again later.')
- const data=await response.blob()
+ data=await response.blob()
+ }
  if(await fingerprint(data)!==pack.sha256)throw Error('Download does not match this version.')
  const now=await fileOrNull(dir,pack.file)
  if((now?await fingerprint(now):null)!==before)throw Error('File changed. Check it again.')

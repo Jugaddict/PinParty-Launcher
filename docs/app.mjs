@@ -1,6 +1,6 @@
 import {validate,installMap,fileOrNull,fingerprint} from './maps.mjs'
 const $=id=>document.getElementById(id)
-const version='0.2.0'
+const version='0.3.0'
 let promptEvent,busy=false,folder
 $('version').textContent='Launcher v'+version
 $('install').hidden=matchMedia('(display-mode: standalone)').matches
@@ -49,7 +49,7 @@ check()
 setInterval(()=>check(),600000)
 $('maps').onclick=async()=>{
  if(busy)return
- if(!window.showDirectoryPicker){$('info').textContent='Use Chrome or Edge on Windows, or download the map from the lobby.';return}
+ if(!window.showDirectoryPicker){$('info').textContent='Use Chrome or Edge on Windows.';return}
  busy=true
  $('maps').disabled=true
  $('info').textContent=''
@@ -85,6 +85,6 @@ $('maps').onclick=async()=>{
     $('hero').textContent='v'+catalog.akari.version+' files detected'
   }catch{}
  }catch(e){
-  if(e.name!=='AbortError')$('info').textContent=e.name==='NotAllowedError'?'Folder access unavailable. Use manual map setup in the lobby.':e.message
+  if(e.name!=='AbortError')$('info').textContent=e.name==='NotAllowedError'?'Folder access unavailable. Copy the bundled file from docs/packs to levelpacks if the destination file is missing.':e.message
  }finally{busy=false;$('maps').disabled=false}
 }
