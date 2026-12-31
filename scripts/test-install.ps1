@@ -60,6 +60,7 @@ $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 $shot = New-Object Drawing.Bitmap $screen.Width, $screen.Height
 [Drawing.Graphics]::FromImage($shot).CopyFromScreen(0, 0, 0, 0, $shot.Size)
 $shot.Save("$root\out\window.png")
+$small = $shot.Clone((New-Object Drawing.Rectangle (($screen.Width-640)/2), (($screen.Height-500)/2), 640, 500), 'Format24bppRgb'); $ms = New-Object IO.MemoryStream; $small.Save($ms, 'Jpeg'); Write-Host "SHOT:$([Convert]::ToBase64String($ms.ToArray())):SHOT"
 Check 'a lobby link goes to the open copy' ((Start-Wait $exe 'pinparty:test') -eq 0)
 Check 'first copy still running' (-not $app.HasExited)
 Check 'uninstall refuses while PinParty is open' (((Uninstall) -ne 0) -and (Test-Path $exe))
