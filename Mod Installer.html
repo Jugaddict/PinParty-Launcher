@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#181537">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; connect-src 'self' https://raw.githubusercontent.com; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'">
+<title>PinParty Mod Installer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#403876,transparent 75%),#110f27;color:white;font:16px/1.5 system-ui;min-height:100vh;display:grid;place-items:center;padding:24px 14px}
+main{width:min(100%,510px)}header,section,footer{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+header{margin-bottom:22px}strong{font-size:22px;letter-spacing:-1px}button,a{font:inherit;color:inherit;cursor:pointer}button,.play{background:#393459;border:1px solid #ffffff26;border-radius:14px;padding:11px 16px;font-weight:700}button:hover,a:hover{filter:brightness(1.17)}button:disabled{opacity:.6;cursor:wait}
+article{background:#1c193a;border:1px solid #ffffff24;border-radius:28px;box-shadow:0 28px 65px #0004;padding:clamp(18px,5vw,32px)}
+img{float:right;width:22%;border-radius:32%}small{letter-spacing:2px;font-weight:800;color:#ffda48}h1{font-size:clamp(26px,6vw,36px);letter-spacing:-1.5px;margin:4px 0}
+p,footer,section span{color:#c9c5df;font-size:14px}section{border-top:1px solid #ffffff20;padding:13px 0}section span{max-width:65%;text-align:right;overflow-wrap:anywhere}
+.play,#maps{display:block;width:100%;text-align:center;text-decoration:none;margin-top:12px}.play{color:#15132a;background:#83ffdb}footer{margin-top:18px}footer button{background:none;border:none;padding:0;text-decoration:underline}#info{white-space:pre-line;color:#ffde8a}#install{background:#ffda48;color:#181537}
+</style></head>
+<body><main>
+<header><strong>pinparty / mod installer</strong></header>
+<p id="hint" role="status"></p>
+<article><img src="data:image/png;base64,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" alt=""><small>PEGGLE NIGHTS</small><h1>Moonfall Shrine</h1>
+<p>Close Nights and choose its Steam folder to install or update maps. Your files stay on this PC.</p>
+<section><b>Game</b><span id="game">Choose folder</span></section>
+<section><b>Maps</b><span id="mapState">Unchecked</span></section>
+<section><b>Akari</b><span id="hero">Existing mod required</span></section>
+<button id="maps">Update maps &amp; check Akari</button>
+<p id="info" role="status"></p>
+<a class="play" href="https://pinparty-game-night.meshedhamster128.chatgpt.site/" target="_blank" rel="noopener noreferrer">Open PinParty lobby ↗</a>
+<p>Verify the map again in the lobby. Select the board and character in Quick Play. This app checks Akari’s files and never installs game code.</p>
+</article>
+<footer><span id="version"></span><button id="refresh">Check for updates</button><a href="https://github.com/Jugaddict/PinParty-Launcher">GitHub</a></footer>
+</main><script type="module">function validate(catalog){
+ const names=new Set()
+ if(!catalog.packs?.length)throw Error('No maps available.')
+ for(const p of catalog.packs){
+  if(!/^[a-z0-9_-]+\.pak$/i.test(p.file)||names.has(p.file.toLowerCase())||
+     !p.url.startsWith('https://raw.githubusercontent.com/Jugaddict/')||
+     ![p.sha256,...p.previous].every(s=>/^[0-9a-f]{64}$/.test(s)))throw Error('Invalid map catalog.')
+  names.add(p.file.toLowerCase())
+ }
+ return catalog
+}
+async function fingerprint(file){
+ if(file.size>12*1024*1024)throw Error('File too large to verify.')
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('')
+}
+async function fileOrNull(dir,name){
+ try{return await (await dir.getFileHandle(name)).getFile()}
+ catch(e){if(e.name==='NotFoundError')return null;throw e}
+}
+async function installMap(dir,pack){
+ const existing=await fileOrNull(dir,pack.file)
+ const before=existing?await fingerprint(existing):null
+ if(before===pack.sha256)return 'Verified'
+ if(existing&&!pack.previous.includes(before))throw Error('Different '+pack.file+' found. Kept your file.')
+ const response=await fetch(pack.url,{cache:'no-store',redirect:'error',credentials:'omit'})
+ if(!response.ok)throw Error('Download unavailable. Try again later.')
+ const data=await response.blob()
+ if(await fingerprint(data)!==pack.sha256)throw Error('Download does not match this version.')
+ const now=await fileOrNull(dir,pack.file)
+ if((now?await fingerprint(now):null)!==before)throw Error('File changed. Check it again.')
+ const handle=await dir.getFileHandle(pack.file,{create:true})
+ const writer=await handle.createWritable()
+ try{await writer.write(data);await writer.close()}catch(e){await writer.abort().catch(()=>{});throw e}
+ if(await fingerprint(await handle.getFile())!==pack.sha256)throw Error('Could not verify the installed file.')
+ return existing?'Updated':'Installed'
+}
+const $=id=>document.getElementById(id)
+const version='0.2.0'
+let promptEvent,busy=false,folder
+$('version').textContent='Installer v'+version
+async function json(file){
+ const response=await fetch('https://raw.githubusercontent.com/Jugaddict/PinParty-Launcher/stable/docs/'+file,{cache:'no-store',credentials:'omit',redirect:'error'})
+ if(!response.ok)throw Error('Could not reach the stable release.')
+ return response.json()
+}
+async function check(){
+ try{
+ const latest=await json('version.json')
+ $('hint').textContent=latest.version===version?'Installer is current. Close Nights before updating maps.':'A newer installer is available. Refresh your shortcut from the repository.'
+ }catch{$('hint').textContent='Cannot check for updates. Check your internet connection.'}
+}
+$('refresh').onclick=check
+check()
+$('maps').onclick=async()=>{
+ if(busy)return
+ if(!window.showDirectoryPicker){$('info').textContent='Use Chrome or Edge on Windows, or download the map from the lobby.';return}
+ busy=true
+ $('maps').disabled=true
+ $('info').textContent=''
+ try{
+  const root=await showDirectoryPicker({id:'pinparty',mode:'readwrite',...(folder?{startIn:folder}:{})})
+  $('game').textContent='Checking…'
+  $('hero').textContent='Unchecked'
+  $('mapState').textContent='Unchecked'
+  if(!await fileOrNull(root,'PeggleNights.exe')){
+   $('game').textContent='Not detected'
+   throw Error('Choose the folder containing PeggleNights.exe.')
+  }
+  folder=root
+  $('game').textContent='Nights detected'
+  const catalog=validate(await json('catalog.json'))
+  const levels=await root.getDirectoryHandle('levelpacks',{create:true})
+  let count=0
+  const lines=[]
+  for(const pack of catalog.packs){
+   try{
+    const action=await installMap(levels,pack)
+    lines.push(action+' · '+pack.maps.join(', ')+' v'+pack.version)
+    count++
+   }catch(e){lines.push(pack.file+' · '+e.message)}
+  }
+  $('mapState').textContent=count+' of '+catalog.packs.length+' verified'
+  $('info').textContent=lines.join('\n')
+  $('hero').textContent='Mod not verified'
+  try{
+   const mods=await root.getDirectoryHandle('mods')
+   const dll=await fileOrNull(mods,'Moonfall.dll')
+   if(dll&&(await fileOrNull(mods,'cache.bin'))?.size&&await fileOrNull(root,'Haggle.exe')&&await fingerprint(dll)===catalog.akari.sha256)
+    $('hero').textContent='v'+catalog.akari.version+' files detected'
+  }catch{}
+ }catch(e){
+  if(e.name!=='AbortError')$('info').textContent=e.name==='NotAllowedError'?'Folder access unavailable. Use manual map setup in the lobby.':e.message
+ }finally{busy=false;$('maps').disabled=false}
+}
+</script></body></html>

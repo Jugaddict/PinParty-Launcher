@@ -1,5 +1,15 @@
 # PinParty Launcher
 
+## Desktop shortcut setup
+
+Download the [stable ZIP](https://github.com/Jugaddict/PinParty-Launcher/archive/refs/heads/stable.zip) and extract it into a fresh folder under local app data. Create a desktop shortcut named PinParty Mod Installer to the extracted Mod Installer.html in Edge or Chrome. No build, shell script, administrator access or executable is required. Leave launching the shortcut to the player.
+
+Close Nights and click Update maps & check Akari, then choose the Peggle Nights folder. The local installer reads the latest stable catalog when run. It verifies hashes before installing map data and checks existing Akari files. A new installer version requires refreshing the downloaded folder and shortcut. It cannot install or update Haggle, Akari or a native bridge. Verify custom files again in the lobby. Steam launch does not select a board or load Akari.
+
+For maintainers, run `node build-local.mjs` after editing docs and `node build-local.mjs --check` before promotion. The standalone HTML embeds local app logic and fetches data only.
+
+## Optional hosted app
+
 [Open and install in Chrome or Edge](https://jugaddict.github.io/PinParty-Launcher/)
 
 Online Windows web app for Peggle Nights. Use Install launcher or the browser's install menu, then open it from Start. Close Nights and select the folder containing PeggleNights.exe. The app requests folder access each time you check maps. It only writes catalogued .pak files in levelpacks. Unknown versions are preserved. Local files are never uploaded.

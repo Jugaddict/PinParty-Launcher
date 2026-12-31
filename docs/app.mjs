@@ -1,6 +1,6 @@
 import {validate,installMap,fileOrNull,fingerprint} from './maps.mjs'
 const $=id=>document.getElementById(id)
-const version='0.1.0'
+const version='0.2.0'
 let promptEvent,busy=false,folder
 $('version').textContent='Launcher v'+version
 $('install').hidden=matchMedia('(display-mode: standalone)').matches
