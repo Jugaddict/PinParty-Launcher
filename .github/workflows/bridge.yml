@@ -1,0 +1,31 @@
+name: Bridge
+on:
+  push:
+    paths: ['native/**','src/PinParty.Match*/**','.github/workflows/bridge.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: recursive}
+      - name: Build bridge and stand-in game (x86)
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x86 || exit /b 1
+          call native\build.cmd || exit /b 1
+          cl /nologo /EHsc /std:c++20 /MT native\test\fake_game.cpp user32.lib /Fo:native\out\ /Fe:native\out\PeggleNights.exe /link /BASE:0x10000000 /DYNAMICBASE:NO /SUBSYSTEM:CONSOLE || exit /b 1
+          dumpbin /exports native\out\PinPartyBridge.dll | findstr PinPartyHook || exit /b 1
+      - name: Build and test the match library
+        run: |
+          dotnet build src/PinParty.Match.Test -c Release -o native/out/test
+          if ($LASTEXITCODE) { exit 1 }
+          native/out/test/PinParty.Match.Test.exe
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Attach to the stand-in game window
+        run: |
+          native/out/test/PinParty.Match.Test.exe --attach native/out/PinPartyBridge.dll native/out/PeggleNights.exe
+          if ($LASTEXITCODE) { exit 1 }
