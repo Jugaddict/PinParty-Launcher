@@ -1,0 +1,10 @@
+{
+  "id": "bridge",
+  "name": "Game connection",
+  "version": "1.0.0",
+  "kind": "integration",
+  "editions": ["nights", "deluxe"],
+  "requires": [],
+  "description": "Picks your character, opens the agreed map and reads your score in the game Steam started.",
+  "files": [{ "root": "app", "path": "PinPartyBridge.dll" }]
+}

@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using PinParty.Core;
+using PinParty.Match;
 
 namespace PinParty
 {
@@ -19,9 +20,10 @@ namespace PinParty
 
         readonly Companion companion;
         readonly Updater updater;
+        readonly MatchHost match;
         readonly CancellationTokenSource closing = new CancellationTokenSource();
         readonly Dictionary<Edition, Label> cards = new Dictionary<Edition, Label>();
-        readonly Label headline = new Label(), message = new Label();
+        readonly Label headline = new Label(), message = new Label(), lobby = new Label();
         readonly List<Button> actions = new List<Button>();
         readonly Button rollback;
         bool busy;
@@ -61,7 +63,10 @@ namespace PinParty
                 Add("Choose folder", 474, y, 102, 92, () => Choose(edition));
                 y += 104;
             }
-            message.SetBounds(24, 282, 552, 58);
+            lobby.SetBounds(24, 278, 552, 24);
+            lobby.ForeColor = Gold;
+            Controls.Add(lobby);
+            message.SetBounds(24, 302, 552, 42);
             Controls.Add(message);
 
             var play = Add("Open PinParty", 24, 348, 552, 40, () => { Open(Website); return Task.CompletedTask; });
@@ -72,24 +77,36 @@ namespace PinParty
             rollback = Add("Previous version", 330, 396, 150, 32, RollBack);
             Add("Help", 488, 396, 88, 32, () => { Open("https://github.com/Jugaddict/PinParty-Launcher#troubleshooting"); return Task.CompletedTask; });
 
+            match = new MatchHost(companion, Path.Combine(Companion.AppFolder, "PinPartyBridge.dll"));
+            match.StatusChanged += line => OnWindow(() => lobby.Text = line);
+
             Shown += async (s, e) => await Run(() => Start(link));
-            FormClosed += (s, e) => closing.Cancel();
+            FormClosed += (s, e) => { closing.Cancel(); match.Dispose(); };
         }
 
         async Task Start(string link)
         {
-            _ = Links.Listen(received => BeginInvoke(new Action(() => OnLink(received))), closing.Token);
+            _ = Links.Listen(received => OnWindow(() => OnLink(received)), closing.Token);
             await Task.Run(() => updater.RememberInstalled());
             await Refresh("");
             // A player arriving from a lobby link should not lose it to a restart, so only tell them.
             await Update(false, install: link == null);
+            if (IsDisposed) return; // An update is replacing this copy.
             if (link != null) OnLink(link);
+            match.Start();
         }
 
         void OnLink(string link)
         {
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Activate();
+            if (!string.IsNullOrEmpty(link) && !match.OpenLink(link)) message.Text = "That link is not from the PinParty lobby, so it was ignored.";
+        }
+
+        void OnWindow(Action action)
+        {
+            try { if (IsHandleCreated && !IsDisposed) BeginInvoke(action); }
+            catch (InvalidOperationException) { } // The window closed in the meantime.
         }
 
         async Task Refresh(string done)

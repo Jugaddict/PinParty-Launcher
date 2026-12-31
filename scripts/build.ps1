@@ -1,4 +1,4 @@
-# Builds the installer and release files into out/release. Runs on Windows with .NET SDK 8+, Node.js and Inno Setup 6.
+# Builds the installer and release files into out/release. Runs on Windows with .NET SDK 8+, Visual Studio C++ tools, Node.js and Inno Setup 6.
 param([string]$Version)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -10,7 +10,9 @@ if (Test-Path out) { Remove-Item out -Recurse -Force }
 $app = "$root\out\app"
 Run { dotnet publish src/PinParty -c Release -o $app "-p:PinPartyVersion=$Version" }
 Remove-Item "$app\*.pdb"
-if (Test-Path native/build.ps1) { & ./native/build.ps1 -Output $app }
+$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+Run { cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" x86 && call native\build.cmd" }
+Copy-Item native/out/PinPartyBridge.dll $app
 Run { node scripts/build-content.mjs $Version $app }
 Move-Item out/content "$app\content"
 Move-Item out/content.json $app

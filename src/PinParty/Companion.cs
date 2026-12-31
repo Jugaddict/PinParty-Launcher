@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using Microsoft.Win32;
 using PinParty.Core;
+using PinParty.Match;
 
 namespace PinParty
 {
@@ -19,7 +20,7 @@ namespace PinParty
     }
 
     /// <summary>Finds the games and keeps their PinParty content current. No window code here.</summary>
-    sealed class Companion
+    sealed class Companion : IInstallState
     {
         public static readonly string AppFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         public static readonly string DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinParty");
@@ -30,7 +31,13 @@ namespace PinParty
         volatile List<GameState> games = new List<GameState>();
 
         public Companion() { installer = new ContentInstaller(Manifest, AppFolder, DataFolder); }
-        public IReadOnlyList<GameState> Games => games;
+
+        // What the lobby is told. Read from the match thread, so it only looks at the last finished check.
+        GameState State(string edition) => games.FirstOrDefault(g => g.Edition.Id == edition);
+        public string AppVersion => Manifest.Version;
+        public string GameFolder(string edition) => State(edition)?.Folder;
+        public IDictionary<string, string> Components(string edition) =>
+            new Dictionary<string, string>(State(edition)?.Content?.Components ?? new Dictionary<string, string>());
 
         public static bool GameRunning()
         {

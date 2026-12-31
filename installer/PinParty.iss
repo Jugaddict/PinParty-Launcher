@@ -81,6 +81,21 @@ begin
     if CompareText(ParamStr(I), '/RELAUNCH') = 0 then Result := True;
 end;
 
+// The game keeps the bridge file open while it runs, so it cannot be replaced then.
+function BridgeInUse: Boolean;
+var Name: String; Stream: TFileStream;
+begin
+  Result := False;
+  Name := ExpandConstant('{app}\PinPartyBridge.dll');
+  if not FileExists(Name) then Exit;
+  try
+    Stream := TFileStream.Create(Name, fmOpenReadWrite);
+    Stream.Free;
+  except
+    Result := True;
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Waited: Integer;
 begin
@@ -92,7 +107,9 @@ begin
     Waited := Waited + 250;
   end;
   if CheckForMutexes(CompanionMutex) then
-    Result := 'Close PinParty, then run this installer again.';
+    Result := 'Close PinParty, then run this installer again.'
+  else if BridgeInUse then
+    Result := 'Close Peggle, then run this installer again.';
 end;
 
 function InitializeUninstall: Boolean;

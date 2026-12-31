@@ -1,0 +1,3 @@
+[submodule "native/deps/minhook"]
+	path = native/deps/minhook
+	url = https://github.com/TsudaKageyu/minhook

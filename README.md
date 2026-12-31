@@ -47,6 +47,7 @@ Use **Settings > Apps > Installed apps > PinParty**. This removes PinParty's map
 
 - Its own folder, `%LocalAppData%\Programs\PinParty`, and its records in `%LocalAppData%\PinParty`.
 - A Start menu shortcut, a desktop shortcut if you want one, and the `pinparty:` link type.
+- While a lobby round is running, it connects to the Peggle window that Steam opened, to pick your character and read your score. It does not change the game's program files or start the game without Steam.
 - Map files (`.pak`) in the `levelpacks` folder of your games. It cannot write anywhere else in a game folder.
 
 ## For maintainers

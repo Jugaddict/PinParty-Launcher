@@ -27,4 +27,4 @@ To confirm that an installer was built by GitHub from this source, run `gh attes
 
 ## Build it yourself
 
-On Windows with the .NET SDK 8, Node.js 24 and Inno Setup 6, run `scripts/build.ps1`. `dotnet test tests/PinParty.Core.Tests` also works on Linux and macOS.
+On Windows with the .NET SDK 8, Visual Studio 2022 C++ tools, Node.js 24 and Inno Setup 6, run `git submodule update --init`, then `scripts/build.ps1`. `dotnet test tests/PinParty.Core.Tests` also works on Linux and macOS.

@@ -19,5 +19,6 @@
     <Reference Include="System.Drawing" />
     <Reference Include="System.Net.Http" />
     <ProjectReference Include="../PinParty.Core/PinParty.Core.csproj" />
+    <ProjectReference Include="../PinParty.Match/PinParty.Match.csproj" />
   </ItemGroup>
 </Project>

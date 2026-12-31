@@ -1,0 +1,148 @@
+#pragma once
+// The round state machine. It has no Windows or game code, so it can be tested alone.
+#include "protocol.hpp"
+#include "characters.hpp"
+namespace pinparty {
+// Board states from Haggle's LogicMgr::State.
+enum BoardState{LevelDone=5,InitLevel=8,CharacterDialog=9};
+
+struct Snapshot{            // one reading of the game
+ bool atMenu=false;
+ const void* board=nullptr;
+ const void* logic=nullptr;
+ int mode=-1,stage=-1,slot=-1,state=-1,power=0,score=-1;
+ bool duel=false;
+};
+struct Game{
+ virtual ~Game()=default;
+ virtual bool nights()const=0;
+ virtual bool scoreIsExperimental()const=0;
+ virtual Snapshot read()=0;
+ virtual void openBoard(int stage,int slot)=0;
+ virtual void clickTile(int tile)=0;
+ virtual void clickPlay()=0;
+ virtual bool enable(Ability,const void* logic)=0; // false if it cannot be loaded
+ virtual void disable()=0;
+};
+
+constexpr int QUICK_PLAY=2,DELUXE_STAGES=11,NIGHTS_STAGES=12;
+
+class Round{
+ Game& game;
+ const Character* hero=nullptr;
+ const void *board=nullptr,*logic=nullptr;
+ uint32_t since=0,stable=0,changed=0;
+ int wantStage=-1,wantSlot=-1,candidate=-1,repeats=0;
+ bool pressed=false,ended=false;
+public:
+ uint32_t id=0;
+ Phase phase=Phase::Idle;
+ Error error=Error::None;
+ uint32_t flags=0;
+ int score=-1,seenStage=-1,seenSlot=-1,power=0;
+ explicit Round(Game& g):game(g){}
+
+ bool active()const{return phase!=Phase::Idle&&phase!=Phase::Failed&&phase!=Phase::Finished;}
+ void stop(){game.disable();id=0;phase=Phase::Idle;error=Error::None;}
+ void fail(Error e){game.disable();phase=Phase::Failed;error=e;}
+
+ void start(uint32_t round,Edition edition,int stage,int slot,const char* character,uint32_t now){
+  game.disable();
+  id=round;error=Error::None;flags=0;score=candidate=-1;repeats=0;
+  board=logic=nullptr;seenStage=seenSlot=-1;power=0;pressed=ended=false;
+  wantStage=stage;wantSlot=slot;hero=find(character);
+  enter(stage<0?Phase::ChooseMap:Phase::Menu,now);stable=0;
+  if(edition!=(game.nights()?Edition::Nights:Edition::Deluxe))return fail(Error::WrongGame);
+  if(!hero)return fail(Error::UnknownCharacter);
+  if(tile()<0)return fail(Error::CharacterUnavailable);
+  if(stage>=0&&(stage>=stages()||slot<0||slot>4))return fail(Error::MapUnavailable);
+ }
+
+ void tick(uint32_t now){
+  if(!active())return;
+  Snapshot s=game.read();
+  if(s.board){seenStage=s.stage;seenSlot=s.slot;}
+  switch(phase){
+   case Phase::Menu:
+    if(now-since>180000)return fail(Error::MenuTimeout);
+    if(s.board||!s.atMenu){stable=0;return;}
+    if(!stable){stable=now?now:1;return;}
+    if(now-stable<3000)return;
+    enter(Phase::Loading,now);
+    return game.openBoard(wantStage,wantSlot);
+   case Phase::ChooseMap:
+    // No time limit: the player is browsing the game's own menus.
+    if(!s.board||s.mode!=QUICK_PLAY||s.state!=CharacterDialog)return;
+    if(s.stage>=0&&s.stage<stages())return; // a built-in map is not the custom one
+    return claim(s,now);
+   case Phase::Loading:
+    if(now-since>30000)return fail(Error::MapUnavailable);
+    if(!s.board||s.state!=CharacterDialog)return;
+    if(!mapMatches(s))return fail(Error::WrongMap);
+    flags|=CONFIRMED_MAP;
+    return claim(s,now);
+   default:break;
+  }
+  // Leaving or restarting after the level has ended is how players dismiss the
+  // results. The total shown there stands, and the next board is not this round.
+  if(ended&&(s.board!=board||s.logic!=logic||s.state!=LevelDone))return finish(now);
+  if(!s.board)return fail(Error::BoardClosed);
+  if(s.board!=board||s.logic!=logic)return fail(Error::Restarted);
+  if(!mapMatches(s)||s.duel)return fail(Error::WrongMap);
+  if(phase==Phase::Choosing)return choose(s,now);
+  if(phase==Phase::Verifying)return verify(s,now);
+  play(s,now);
+ }
+private:
+ int stages()const{return game.nights()?NIGHTS_STAGES:DELUXE_STAGES;}
+ int tile()const{return game.nights()?hero->nightsTile:hero->deluxeTile;}
+ bool mapMatches(const Snapshot& s)const{return s.mode==QUICK_PLAY&&s.stage==wantStage&&s.slot==wantSlot;}
+ void enter(Phase p,uint32_t now){phase=p;since=now;}
+ void claim(const Snapshot& s,uint32_t now){
+  board=s.board;logic=s.logic;wantStage=s.stage;wantSlot=s.slot;
+  enter(Phase::Choosing,now);
+ }
+ void choose(const Snapshot& s,uint32_t now){
+  if(s.state!=CharacterDialog)return pressed?enter(Phase::Verifying,now):fail(Error::CharacterMismatch);
+  if(!pressed){
+   if(now-since<1100)return; // let the picker finish opening
+   game.clickTile(tile());pressed=true;stable=now;return;
+  }
+  if(stable&&now-stable>=550){stable=0;return game.clickPlay();}
+  if(now-since>9000)fail(Error::PickerTimeout);
+ }
+ void verify(const Snapshot& s,uint32_t now){
+  power=s.power;
+  bool matches=powerMatches(*hero,power);
+  if(!matches&&power!=0&&now-since>1500)return fail(Error::CharacterMismatch);
+  if(!sample(s.score,now)&&score<0){
+   if(now-since>12000)fail(Error::ScoreUnavailable);
+   return;
+  }
+  // Power 0 means this edition cannot be read back. Report that, don't guess.
+  if(!matches&&now-since<=6000)return;
+  // A custom ability must know which character it stands on.
+  if(hero->ability!=Ability::Native&&(!matches||!game.enable(hero->ability,logic)))
+   return fail(Error::CharacterUnavailable);
+  if(matches)flags|=CONFIRMED_CHARACTER;
+  if(game.scoreIsExperimental())flags|=EXPERIMENTAL_SCORE;
+  changed=now;enter(Phase::Playing,now);
+ }
+ void play(const Snapshot& s,uint32_t now){
+  if(s.score==0&&score>0&&s.state!=LevelDone)return fail(Error::Restarted);
+  if(sample(s.score,now))changed=now;
+  if(s.state!=LevelDone){changed=now;return;}
+  // Bonuses are still being added when the level ends. Wait for the total to settle.
+  ended=true;
+  if(now-changed>=6000)finish(now);
+ }
+ void finish(uint32_t now){game.disable();enter(Phase::Finished,now);}
+ // Accept a value after three equal readings. The first must be a fresh zero.
+ bool sample(int value,uint32_t){
+  if(value<0||value>999999999||(score<0&&value!=0)||value<score){repeats=0;candidate=-1;return false;}
+  if(value!=candidate){candidate=value;repeats=0;}
+  if(++repeats<3||value==score)return false;
+  score=value;return true;
+ }
+};
+}

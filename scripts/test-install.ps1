@@ -46,6 +46,7 @@ Check 'keeps its installer for rollback' ((Get-ChildItem "$data\installers\PinPa
 Check 'detects both games and reports ready' ((Report) -eq 0)
 $report = Get-Content $work\report.txt
 Check 'both editions ready' (($report -contains 'nights: ready') -and ($report -contains 'deluxe: ready'))
+Check 'reports Akari and the game connection' (($report -contains '  akari 0.5.1') -and ($report -contains '  bridge 1.0.0'))
 Check 'installs the map in Nights' ((Get-FileHash $map).Hash -eq (Get-FileHash "$root\components\moonfall-shrine\files\Moonfall.pak").Hash)
 
 Remove-Item $map
@@ -97,6 +98,10 @@ Check 'does not write while the game is open' (-not (Test-Path $map))
 Check 'uninstall refuses while the game is open' (((Uninstall) -ne 0) -and (Test-Path $exe))
 $game.Kill(); $game.WaitForExit()
 Report | Out-Null
+
+$held = [IO.File]::Open("$(Split-Path $exe)\PinPartyBridge.dll", 'Open', 'Read', 'Read')
+Check 'setup refuses while the game holds the bridge' ((Start-Wait $setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -ne 0)
+$held.Close()
 
 Check 'uninstalls' ((Uninstall) -eq 0)
 Check 'program, shortcut and link type are gone' (-not (Test-Path $exe) -and -not (Test-Path $desktop) -and -not (Test-Path $scheme))
