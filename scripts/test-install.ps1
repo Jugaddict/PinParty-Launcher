@@ -38,7 +38,11 @@ New-Item 'HKCU:\Software\Valve\Steam' -Force | Out-Null
 Set-ItemProperty 'HKCU:\Software\Valve\Steam' SteamPath "$work\library1".Replace('\', '/')
 $before = Snapshot
 
-$setup = (Get-Item "$root\out\release\PinPartySetup-*.exe").FullName
+# Use a copy marked as downloaded from the internet, which Defender inspects more closely.
+$setup = Join-Path $work (Get-Item "$root\out\release\PinPartySetup-*.exe").Name
+Copy-Item "$root\out\release\PinPartySetup-*.exe" $setup
+Set-Content $setup -Stream Zone.Identifier "[ZoneTransfer]`r`nZoneId=3"
+$started = Get-Date
 Check 'installs without a window or administrator rights' ((Start-Wait $setup '/VERYSILENT', '/NORESTART') -eq 0)
 Check 'creates the desktop shortcut' (Test-Path $desktop)
 Check 'registers pinparty: links' ((Get-ItemProperty $scheme).'(default)' -eq "`"$exe`" `"%1`"")
@@ -107,4 +111,7 @@ Check 'uninstalls' ((Uninstall) -eq 0)
 Check 'program, shortcut and link type are gone' (-not (Test-Path $exe) -and -not (Test-Path $desktop) -and -not (Test-Path $scheme))
 Check 'leaves no data behind' (-not (Test-Path $data))
 Check 'games, saves and other mods are exactly as before' ((Snapshot) -eq $before)
+$detections = @(Get-MpThreatDetection | Where-Object { $_.InitialDetectionTime -ge $started })
+$detections | Format-List | Out-Host
+Check 'Defender raised nothing during the whole test' ($detections.Count -eq 0)
 Remove-Item $work -Recurse -Force
