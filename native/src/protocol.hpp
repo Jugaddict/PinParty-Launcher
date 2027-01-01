@@ -43,7 +43,7 @@ struct Shared{
  Command command;
  Status status;
  // Counters for the test tool. They only ever rise.
- uint32_t buttonShown,chosen,active,greens,guides,dropped,customFailed,guideFailed;
+ uint32_t buttonShown,chosen,active,greens,minis,dropped,customFailed,miniFailed;
  int32_t boardState,basePower,clickX,clickY; // latest readings, for the same tool
  Fault fault;
  uint32_t code[4][12]; // first bytes of DoPowerup, BeginTurn2, the destructor and ActivatePowerup

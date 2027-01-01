@@ -31,7 +31,7 @@ class AkariTest {
                 if (link == null) Thread.Sleep(1000);
             }
             Say("Connected to Peggle Nights. Open a Quick Play level to reach the character menu.");
-            string[] words = { "Akari is showing in the character menu.", "Akari SELECTED. Now press Play.", "Akari's power is ON for this level.", "Green peg: ball split.", "Next turn: guide granted.", "Another character was clicked, so Akari was let go.", "PROBLEM: Akari's power could not be turned on.", "PROBLEM: the game refused the guide. Play continues without it." };
+            string[] words = { "Akari is showing in the character menu.", "Akari SELECTED. Now press Play.", "Akari's power is ON for this level.", "Green peg hit.", "Mini Akari dropped from the top.", "Another character was clicked, so Akari was let go.", "PROBLEM: Akari's power could not be turned on.", "PROBLEM: mini Akari could not drop or be drawn. Play continues with a plain extra ball." };
             string[] names = { "power", "turn", "close", "guide" };
             for (int i = 0; i < names.Length; i++) Say("  [" + names[i] + " " + link.FunctionStart(i) + "]");
             int faults = link.Faults;

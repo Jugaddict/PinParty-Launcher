@@ -20,7 +20,9 @@ Haggle's loader is not used. It moves PopCap's unpacked game program into `mods/
 |---|---|
 | `src/round.hpp` | Round rules, with no Windows or game code |
 | `src/characters.hpp` | Characters: id, picker tile, expected power, ability |
-| `src/lunar_echo.hpp` | Akari's ability |
+| `src/mini_akari.hpp` | Akari's ability: which ball is hers and where it drops |
+| `src/nights_balls.hpp` | Balls and pictures inside Nights |
+| `src/mini_akari.argb` | Her picture: width, height, then ARGB pixels |
 | `src/picker.hpp` | Rules and places for custom characters in the select screen |
 | `src/bridge.cpp` | Game memory, input, hooks and the link to PinParty |
 | `src/protocol.hpp` | Shared memory, mirrored in `src/PinParty.Match/BridgeLink.cs` |
@@ -30,10 +32,13 @@ Build with `build.cmd` in an x86 Visual Studio prompt after `git submodule updat
 
 ## Akari
 
-Akari plays through Bjorn's tile, which every profile has. While she is selected, green pegs split the ball (Lunar Echo). Her ability is due to be redesigned. Her ability is turned on for that board only, and works whichever original character is underneath. A round never counts if it can't be turned on.
+Akari plays through Bjorn's tile, which every profile has. While she is selected, a green peg drops an extra ball from the top, drawn as a mini Akari. Her ability is turned on for that board only, and works whichever original character is underneath. A round never counts if it can't be turned on.
 
 - She fills the empty twelfth place in the Nights picker. Press her and a green banner says she is selected, then press Play. Choosing another character lets her go. A red banner says so if her ability can't be loaded.
 - During play her picture is a round window over the original's. The game still shows the original's name and power.
+- The game's own Multiball makes the extra ball, so it scores, hits pegs and can land in the bucket like any other. The bridge then moves it to a random place along the top, as the game does for a Spooky Ball, and draws it with her picture. The game's "Multiball" text still shows. If the move or the picture fails, play goes on with a plain extra ball.
+- The addresses for balls and pictures come from [Peggle Nights Online](https://github.com/supermandrew/peggleonline) (MIT), which uses them in the real game. In this bridge they have only run in the stand-in.
+- Not checked: Instant Replay, which may show an ordinary ball instead of her.
 - The guide she used to grant is gone. `ActivatePowerup` (0x46AA40) takes the board logic and power on the stack, not in `ecx` as Haggle's SDK says. A real-game log shows this, and the old call failed there.
 - Moonfall 0.4.1 only reacted to explicit power ids. The game sends 0 for a normal green peg, as Moonfall 0.6.0's live log shows, so that version most likely never triggered in play. The bridge handles 0.
 - Moonfall 0.6.0 replaced Lunar Echo with Lunar Orbit and needs a rebuilt `main.pak`. The bridge doesn't use it.
@@ -41,7 +46,7 @@ Akari plays through Bjorn's tile, which every profile has. While she is selected
 ## Adding a character
 
 1. Add a row to `characters.hpp` with a name and a picture, and add the picture to `bridge.rc` (96 by 96, 24-bit BMP). Never reuse or rename an id. The select screen shows every custom row: the first in the twelfth place, up to six more in a column to the left of the originals.
-2. For a new ability, add an `Ability` value, a small tested class like `LunarEcho`, and its case in `Peggle::enable`.
+2. For a new ability, add an `Ability` value, a small tested class like `MiniAkari`, and its case in `Peggle::enable`.
 3. Add the id to `CustomCharacters` (and `NightsOnly` if needed) in `RoundRunner.cs`, then to the website's catalog and the release components.
 
 ## Limits

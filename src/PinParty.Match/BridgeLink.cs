@@ -120,7 +120,7 @@ namespace PinParty.Match {
             get { return "stage=" + view.ReadInt32(StatusAt + 24) + " slot=" + view.ReadInt32(StatusAt + 28) + " power=" + view.ReadInt32(StatusAt + 32); }
         }
 
-        /// <summary>Characters shown, one pressed, active, greens split, guides granted, let go, failed, guide failed.</summary>
+        /// <summary>Characters shown, one pressed, active, green pegs hit, mini Akaris dropped, let go, failed, mini failed.</summary>
         public int[] Counters { get { var c = new int[8]; view.ReadArray(104, c, 0, 8); return c; } }
         /// <summary>How many memory errors the game has had since PinParty connected.</summary>
         public int Faults { get { return view.ReadInt32(152); } }

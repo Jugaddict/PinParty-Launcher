@@ -137,12 +137,13 @@ class Program {
         bool face = false;
         for (int i = 0; i < 60; i++) { run.Tick(); Thread.Sleep(100); face |= FindWindowEx(game, IntPtr.Zero, "PinParty.Portrait", "AKARI") != IntPtr.Zero; }
         bool gone = FindWindowEx(game, IntPtr.Zero, "PinParty.Character", "AKARI") == IntPtr.Zero;
-        bool works = heard().Contains("GAME power 3 0\nGAME power 5 0\nGAME turn") && !heard().Contains("registers lost") && !p.HasExited;
+        bool works = heard().Contains(Mini) && !heard().Contains("registers lost") && !p.HasExited;
         Console.WriteLine("BUTTON hidden in play=" + gone + " portrait=" + face + " ability=" + works);
         return banner && gone && face && works;
     }
 
     // The lobby asks for Akari. The player opens the map and chooses in the game's own screen.
+    const string Mini = "GAME power 3 0\nGAME teleport 1 10\nGAME power 5 0\nGAME ball drawn 100 300\nGAME picture 40 1\nGAME mini drawn 1 10\nGAME turn";
     static int Several(string dll, string game) {
         int bad = 0;
         foreach (string pick in new[] { "AKARI", "SAMPLE" })
@@ -193,10 +194,11 @@ class Program {
                 var s = run.Status;
                 Console.WriteLine("LINK " + test + ": " + trail + "score=" + top + " error=" + s.Error + " map=" + s.MapConfirmed + " character=" + s.CharacterConfirmed);
                 bool ok = test == "locked" ? s.Error == "character-mismatch" : test == "custom" ? s.Phase == "choose-map" : s.Final && top == 125000 && s.MapConfirmed && s.CharacterConfirmed;
-                // Akari's green must split (3). Everyone else's must reach the game unchanged.
-                if (test == "akari") ok &= heard.Contains("GAME power 3 0\nGAME power 5 0\nGAME turn") && !heard.Contains("activate");
+                // Akari's green must make one extra ball, move only it to the top and draw it as her.
+                // Everyone else's must reach the game unchanged.
+                if (test == "akari") ok &= heard.Contains(Mini) && !heard.Contains("activate");
                 if (test == "akari") ok &= !heard.Contains("registers lost");
-                if (test == "kat") ok &= heard.Contains("GAME power 0 0") && !heard.Contains("activate");
+                if (test == "kat") ok &= heard.Contains("GAME power 0 0") && !heard.Contains("mini") && !heard.Contains("teleport") && !heard.Contains("activate");
                 if (!ok) { bad++; Console.WriteLine(heard); }
                 if (!p.HasExited) p.Kill(); p.WaitForExit(5000);
             }

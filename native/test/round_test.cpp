@@ -1,7 +1,7 @@
 // Tests the round rules with a scripted game. No Windows or Peggle needed.
 #include "round.hpp"
 #include "picker.hpp"
-#include "lunar_echo.hpp"
+#include "mini_akari.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -62,8 +62,13 @@ int main(){
  {T t;t.toPlay("kat",Pyramid);t.g.s={};t.run(100);CHECK(t.r.error==Error::BoardClosed);}
  {T t;t.g.s.score=400;t.r.start(1,Edition::Nights,0,0,"bjorn",t.now);t.run(3500);t.picker(0,1);t.run(100);CHECK(t.r.error==Error::WrongMap);}
  {T t;t.r.start(1,Edition::Nights,0,0,"bjorn",t.now);t.run(3500);t.picker(0,0);t.g.s.score=400;t.run(2500);t.g.s.state=1;t.g.s.power=1;t.run(13000);CHECK(t.r.error==Error::ScoreUnavailable);}
- {T t;LunarEcho e;int a,b;CHECK(e.green(&a,0,true)==0);e.select(&a);
-  CHECK(e.green(&a,5,true)==5&&e.green(&b,0,true)==0&&e.green(&a,0,false)==0&&e.green(&a,0,true)==3);e.clear();CHECK(e.green(&a,0,true)==0);}
+ {T t;MiniAkari e;int a,b;CHECK(e.enter(&a,0,true)==0&&!e.leave());e.select(&a,7);
+  CHECK(e.enter(&a,5,true)==5&&!e.leave()&&e.enter(&b,0,true)==0&&!e.leave()&&e.enter(&a,0,false)==0&&!e.leave());
+  CHECK(e.enter(&a,0,true)==3&&e.enter(&a,0,true)==0&&!e.leave()&&e.leave()&&!e.leave()); // the game may call itself inside
+  CHECK(e.enter(&a,0,true)==3&&e.leave());
+  for(int i=0;i<200;i++){auto d=e.drop();CHECK(d.x>=70&&d.x<=580&&d.y==10&&d.vx*(325-d.x)>=0&&d.vy>0);}
+  e.add(&b,4);CHECK(e.is(&b,4)&&!e.is(&b,5)&&!e.is(&a,4)&&!e.is(nullptr,0));
+  e.clear();CHECK(!e.is(&b,4)&&e.enter(&a,0,true)==0);}
  {T t;CustomPicker b(t.g);const Character &akari=*find("akari"),&other=*find("sample");
   auto go=[&](int state,int power){t.g.s.state=state;t.g.s.power=power;b.tick(t.g.s,true);};
   b.press(akari);CHECK(!b.chosen);t.picker(2,3);go(9,0);CHECK(b.visible);b.press(akari);CHECK(b.chosen&&t.g.tile==0);
@@ -93,5 +98,5 @@ int main(){
   t.g.s.state=9;run(100);t.g.s={};run(100);CHECK(t.r.error==Error::BoardClosed);
   begin("kat",-1);t.picker(3,1);run(300);CHECK(t.r.phase==Phase::ChooseMap);t.picker(12,0);run(300);CHECK(t.r.phase==Phase::Choosing);
   t.g.s={};run(200);t.picker(13,2);run(300);CHECK(t.r.phase==Phase::Choosing);}
- std::puts("PASS round rules, characters, custom map, scores, Lunar Echo, custom characters by hand");
+ std::puts("PASS round rules, characters, custom map, scores, mini Akari, custom characters by hand");
 }

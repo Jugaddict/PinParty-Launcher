@@ -1,6 +1,7 @@
 AKARI TEST FOR PEGGLE NIGHTS
 
-This is a test build. Akari and her ball split work in the real game. Her picture during play is new.
+This is a test build. Akari and her green pegs work in the real game. Her picture during play and
+her mini Akari ball are new.
 It installs nothing and changes no game file. Closing the game removes Akari.
 
 1. Keep antivirus on. If it reports a threat, stop, leave the file quarantined
@@ -12,7 +13,8 @@ It installs nothing and changes no game file. Closing the game removes Akari.
 5. In Quick Play, pick any level. Akari should be in the empty place at the
    bottom right of the character menu. Click her once. A green "AKARI SELECTED" banner
    appears at the top. Then click Play.
-6. Hit a green peg. The ball should split. Look at the character picture during
+6. Hit a green peg. An extra ball should drop from the top, drawn as a mini Akari.
+   Your own ball should carry on as usual. Look at the character picture during
    play: it should be Akari, in the right place and the right size.
 7. Close the game. The results are in akari-test-log.txt in the same folder.
 

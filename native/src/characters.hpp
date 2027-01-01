@@ -6,7 +6,7 @@ namespace pinparty {
 enum Power{NoPower,SuperGuide,Flippers,Multiball,Pyramid,SpaceBlast,SpookyBall,ZenShot,
  ShotExtender,FlowerPower,Nudge,TimeBomb,FireBall,LuckySpin,
  Electrobolt=-14}; // Haggle does not name Marina's id. Negative: any id of 14 or more.
-enum class Ability{Native,LunarEcho};
+enum class Ability{Native,MiniAkari};
 struct Character{
  const char* id;
  int deluxeTile,nightsTile; // position in the game's own picker, -1 if absent
@@ -31,9 +31,9 @@ constexpr Character CHARACTERS[]={
  {"marina",-1,10,Electrobolt,Ability::Native},
  // Custom characters press Bjorn's tile, which every profile has, so that the game
  // has a character to draw. Their ability works whichever original is underneath.
- {"akari",-1,0,SuperGuide,Ability::LunarEcho,L"AKARI",101,201},
+ {"akari",-1,0,SuperGuide,Ability::MiniAkari,L"AKARI",101,201},
 #ifdef PINPARTY_SAMPLE // a second one, to test the select screen with several
- {"sample",-1,0,SuperGuide,Ability::LunarEcho,L"SAMPLE",101,201},
+ {"sample",-1,0,SuperGuide,Ability::MiniAkari,L"SAMPLE",101,201},
 #endif
 };
 inline const Character* find(const char* id){

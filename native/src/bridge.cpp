@@ -12,7 +12,8 @@
 #include "MinHook.h"
 #include "round.hpp"
 #include "picker.hpp"
-#include "lunar_echo.hpp"
+#include "mini_akari.hpp"
+#include "nights_balls.hpp"
 using namespace pinparty;
 namespace {
 using Bytes=unsigned char*;
@@ -46,20 +47,57 @@ bool readable(const void* at,size_t size){return allows(at,size,READ);}
 template<class T> T& field(const void* base,int offset){return *reinterpret_cast<T*>(Bytes(base)+offset);}
 
 // ---- Custom abilities ---------------------------------------------------------------
-// One function is hooked, the first time a custom character is played. Peggle Nights was built
-// with optimisations that pass values in registers a normal C++ function may
-// overwrite, so the hook saves every register, edits only the power id on the
-// stack and then jumps to the original.
+// Two functions are hooked, the first time a custom character is played: the green-peg
+// power, and drawing a ball. Peggle Nights
+// was built with optimisations that pass values in registers a normal C++ function
+// may overwrite, so the power hook saves every register, edits only the power id on
+// the stack and passes the call on. Drawing is a virtual function, which is called normally.
 constexpr unsigned POWER=0x46E9C0,TURN=0x46B950,CLOSE=0x466E80,GUIDE=0x46AA40;
 void* originalPower=nullptr;
-LunarEcho echo;
+MiniAkari mini;
 const Character* playing=nullptr; // the custom character whose ability is on
+constexpr int MAX_BALLS=32;
+void* before[MAX_BALLS];int beforeCount=0; // the balls in play before hers was made
+void* boardOf(const void* logic){
+ if(!readable((void*)layout->app,4))return nullptr;
+ Bytes a=*(Bytes*)layout->app;
+ Bytes board=readable(a,layout->board+4)?field<Bytes>(a,layout->board):nullptr;
+ return readable(board,balls::LIST+8)&&field<void*>(board,layout->logic)==logic?board:nullptr;
+}
 extern "C" void __cdecl pinpartyGreen(uint32_t* f){
  // edi esi ebp esp ebx edx ecx eax flags | return ball peg id extra
- int id=int(f[12]),result=echo.green((void*)f[6],id,f[10]&&f[11]);
- if(result!=id){f[12]=uint32_t(result);shared->greens++;}
+ int id=int(f[12]),result=mini.enter((void*)f[6],id,f[10]&&f[11]);
+ if(result==id)return;
+ f[12]=uint32_t(result);shared->greens++;
+ beforeCount=-1;
+ __try{
+  void* board=boardOf(mini.owner);
+  if(board)beforeCount=balls::list(board,before,MAX_BALLS);
+ }__except(EXCEPTION_EXECUTE_HANDLER){}
 }
-#ifdef _MSC_VER
+// Multiball has just put its ball beside the first one. Move it to the top.
+bool dropMini(){
+ if(beforeCount<0)return false;
+ void* board=boardOf(mini.owner);void* now[MAX_BALLS];
+ int count=board?balls::list(board,now,MAX_BALLS):0;
+ for(int i=0;i<count;i++){
+  bool known=false;
+  for(int j=0;j<beforeCount;j++)known|=now[i]==before[j];
+  if(known||!balls::isBall(now[i]))continue;
+  auto d=mini.drop();
+  balls::teleport(now[i],d.x,d.y);
+  balls::setVelocity(now[i],d.vx,d.vy);
+  mini.add(now[i],balls::at<int>(now[i],balls::ID));
+  return true;
+ }
+ return false;
+}
+extern "C" void __cdecl pinpartyAfterGreen(){
+ if(!mini.leave())return;
+ bool done=false;
+ __try{done=dropMini();}__except(EXCEPTION_EXECUTE_HANDLER){} // the ball then stays a plain split
+ if(done)shared->minis++;else shared->miniFailed++;
+}
 __declspec(naked) void onPower(){
  __asm{
   pushfd
@@ -70,21 +108,66 @@ __declspec(naked) void onPower(){
   add esp,4
   popad
   popfd
-  jmp dword ptr [originalPower]
+  push dword ptr [esp+16]
+  push dword ptr [esp+16]
+  push dword ptr [esp+16]
+  push dword ptr [esp+16]
+  call dword ptr [originalPower]
+  pushfd
+  pushad
+  cld
+  call pinpartyAfterGreen
+  popad
+  popfd
+  ret 16
  }
 }
-#else
-__attribute__((naked)) void onPower(){
- asm("pushfl;pushal;cld;pushl %%esp;call _pinpartyGreen;addl $4,%%esp;popal;popfl;jmp *%0"::"m"(originalPower));
+// Draws her balls with her picture. Every other ball and peg goes straight to the game.
+using DrawBall=void(__fastcall*)(void*,void*,void*);
+DrawBall originalDraw=nullptr;
+bool drawMini(void* ball,void* graphics){
+ static void* image=nullptr;
+ static int w=0,h=0;
+ static bool broken=false;
+ if(broken)return false;
+ bool colorize=false,changed=false;
+ __try{
+  if(!image){
+   broken=true; // until the picture is ready
+   HRSRC r=FindResourceW(self,MAKEINTRESOURCEW(301),(LPCWSTR)RT_RCDATA);
+   HGLOBAL loaded=r?LoadResource(self,r):nullptr;
+   const int* art=loaded?(const int*)LockResource(loaded):nullptr;
+   if(art&&SizeofResource(self,r)>=8+DWORD(art[0]*art[1]*4)){w=art[0];h=art[1];image=balls::makeImage((const unsigned*)(art+2),w,h);}
+   if(!image){shared->miniFailed++;return false;}
+   broken=false;
+  }
+  bool& c=balls::at<bool>(graphics,balls::COLORIZE);
+  colorize=c;c=false;changed=true;
+  balls::Rect all{0,0,w,h};
+  balls::drawImage(graphics,image,balls::at<float>(ball,balls::DRAWN_X)-w/2,balls::at<float>(ball,balls::DRAWN_Y)-h/2,&all);
+  c=colorize;
+  return true;
+ }__except(EXCEPTION_EXECUTE_HANDLER){
+  broken=true;shared->miniFailed++;
+  if(changed)balls::at<bool>(graphics,balls::COLORIZE)=colorize;
+  return false;
+ }
 }
-#endif
+void __fastcall onDraw(void* ball,void* edx,void* graphics){
+ if(mini.owner&&mini.is(ball,balls::at<int>(ball,balls::ID))&&drawMini(ball,graphics))return;
+ originalDraw(ball,edx,graphics);
+}
 bool hookPower(){
  static int state=0; // 0 untried, 1 ready, -1 unavailable
  if(state)return state>0;
  state=-1;
- for(unsigned at:{POWER})if(!allows((void*)at,16,CODE))return false;
+ for(unsigned at:{POWER,balls::TELEPORT,balls::DRAW_IMAGE,balls::IMAGE_CTOR,balls::NEW})if(!allows((void*)at,16,CODE))return false;
+ if(!readable((void*)balls::VTABLE,4*(balls::DRAW+1)))return false;
+ void* draw=((void**)balls::VTABLE)[balls::DRAW];
+ if(!allows(draw,16,CODE))return false;
  if(MH_Initialize()!=MH_OK)return false;
- if(MH_CreateHook((void*)POWER,(void*)onPower,&originalPower)!=MH_OK||MH_EnableHook((void*)POWER)!=MH_OK){
+ if(MH_CreateHook((void*)POWER,(void*)onPower,&originalPower)!=MH_OK||
+  MH_CreateHook(draw,(void*)onDraw,(void**)&originalDraw)!=MH_OK||MH_EnableHook(MH_ALL_HOOKS)!=MH_OK){
   MH_Uninitialize();return false;
  }
  state=1;return true;
@@ -187,12 +270,12 @@ struct Peggle:Game{
   disable();
   if(!nights()||!hookPower())return false;
   switch(c.ability){
-   case Ability::LunarEcho:echo.select(logic);break;
+   case Ability::MiniAkari:mini.select(logic,GetTickCount());break;
    default:return false;
   }
   playing=&c;shared->active++;return true;
  }
- void disable()override{echo.clear();playing=nullptr;}
+ void disable()override{mini.clear();playing=nullptr;}
 } game;
 Round current(game);
 
