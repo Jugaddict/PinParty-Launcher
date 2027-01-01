@@ -35,7 +35,7 @@ Build with `build.cmd` in an x86 Visual Studio prompt after `git submodule updat
 Akari plays through Bjorn's tile, which every profile has. While she is selected, a green peg drops an extra ball from the top, drawn as a mini Akari. Her ability is turned on for that board only, and works whichever original character is underneath. A round never counts if it can't be turned on.
 
 - She fills the empty twelfth place in the Nights picker. Press her and a green banner says she is selected, then press Play. Choosing another character lets her go. A red banner says so if her ability can't be loaded.
-- During play her picture is a round window over the original's. The game still shows the original's name and power.
+- During play her picture and the name of her power are shaped windows over the original's.
 - The game's own Multiball makes the extra ball, so it scores, hits pegs and can land in the bucket like any other. The bridge then moves it to a random place along the top, as the game does for a Spooky Ball, and draws it with her picture. The game's "Multiball" text still shows. If the move or the picture fails, play goes on with a plain extra ball.
 - The addresses for balls and pictures come from [Peggle Nights Online](https://github.com/supermandrew/peggleonline) (MIT), which uses them in the real game. In this bridge they have only run in the stand-in.
 - Not checked: Instant Replay, which may show an ordinary ball instead of her.

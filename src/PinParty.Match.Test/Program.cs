@@ -135,7 +135,7 @@ class Program {
         Console.WriteLine("BUTTON banner=" + banner);
         SendMessage(game, 0x202, IntPtr.Zero, new IntPtr(474 | 536 << 16));
         bool face = false;
-        for (int i = 0; i < 60; i++) { run.Tick(); Thread.Sleep(100); face |= FindWindowEx(game, IntPtr.Zero, "PinParty.Portrait", "AKARI") != IntPtr.Zero; }
+        for (int i = 0; i < 60; i++) { run.Tick(); Thread.Sleep(100); face |= FindWindowEx(game, IntPtr.Zero, "PinParty.Portrait", "AKARI") != IntPtr.Zero && FindWindowEx(game, IntPtr.Zero, "PinParty.Portrait", "Power") != IntPtr.Zero; }
         bool gone = FindWindowEx(game, IntPtr.Zero, "PinParty.Character", "AKARI") == IntPtr.Zero;
         bool works = heard().Contains(Mini) && !heard().Contains("registers lost") && !p.HasExited;
         Console.WriteLine("BUTTON hidden in play=" + gone + " portrait=" + face + " ability=" + works);

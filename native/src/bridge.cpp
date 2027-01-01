@@ -26,10 +26,9 @@ struct Layout{
  int duel,power;                       // fields of the board logic, -1 if unknown
  unsigned showBoard;
  int playX,playY;
- int faceX,faceY,faceSize; // the character's round picture during play, 0 if unknown
 };
-constexpr Layout DELUXE{Edition::Deluxe,0x5D675C,"Peggle Deluxe ",0x687394,0x760,0x7b8,0x878,-1,0x154,0x128,-1,0x42F860,474,497,0,0,0};
-constexpr Layout NIGHTS{Edition::Nights,0x6851D0,"Peggle Nights",0x6CBE10,0x7f4,0x864,0x934,0x878,0x720,0x1ac,0x250,0x42E1D0,474,536,401,72,82};
+constexpr Layout DELUXE{Edition::Deluxe,0x5D675C,"Peggle Deluxe ",0x687394,0x760,0x7b8,0x878,-1,0x154,0x128,-1,0x42F860,474,497};
+constexpr Layout NIGHTS{Edition::Nights,0x6851D0,"Peggle Nights",0x6CBE10,0x7f4,0x864,0x934,0x878,0x720,0x1ac,0x250,0x42E1D0,474,536};
 const Layout* layout=nullptr;
 HMODULE self=nullptr;
 HWND window=nullptr;
@@ -400,42 +399,65 @@ void showPicker(){
  showBanner();
 }
 
-// ---- The custom character's picture during play -----------------------------
-// A round window over the original's picture. Clicks pass through to the game.
-HWND faceWindow=nullptr;
-LRESULT CALLBACK faceProc(HWND w,UINT m,WPARAM a,LPARAM l){
+// ---- The custom character's picture and power name during play --------------
+// Two shaped windows over the original's. Clicks pass through to the game.
+// The shapes were measured from a real screenshot, in tenths of the game's 800 by 600.
+HWND faceWindow=nullptr,labelWindow=nullptr;
+LRESULT CALLBACK artProc(HWND w,UINT m,WPARAM a,LPARAM l){
  if(m==WM_NCHITTEST)return HTTRANSPARENT;
  if(m==WM_ERASEBKGND)return 1;
  if(m==WM_PAINT){
   PAINTSTRUCT p;HDC dc=BeginPaint(w,&p);
   RECT r;GetClientRect(w,&r);
-  HBITMAP art=playing?LoadBitmapW(self,MAKEINTRESOURCEW(playing->portrait)):nullptr;
+  HBITMAP art=LoadBitmapW(self,MAKEINTRESOURCEW(GetWindowLongW(w,GWL_USERDATA)));
   if(art){
+   BITMAP size{};GetObjectW(art,sizeof size,&size);
    HDC from=CreateCompatibleDC(dc);HGDIOBJ old=SelectObject(from,art);
    SetStretchBltMode(dc,HALFTONE);SetBrushOrgEx(dc,0,0,nullptr);
-   StretchBlt(dc,0,0,r.right,r.bottom,from,0,0,240,240,SRCCOPY);
+   StretchBlt(dc,0,0,r.right,r.bottom,from,0,0,size.bmWidth,size.bmHeight,SRCCOPY);
    SelectObject(from,old);DeleteDC(from);DeleteObject(art);
   }
   EndPaint(w,&p);return 0;
  }
  return DefWindowProcW(w,m,a,l);
 }
-void showPortrait(const Snapshot& s){
- bool show=playing&&playing->portrait&&layout->faceSize&&s.board&&s.state!=CharacterDialog&&s.state!=InitLevel;
- if(show==(faceWindow!=nullptr))return;
- if(!show){DestroyWindow(faceWindow);faceWindow=nullptr;return;}
- static ATOM kind=windowClass(L"PinParty.Portrait",faceProc,(LPCWSTR)IDC_ARROW);(void)kind;
- RECT r{};GetClientRect(window,&r);
- int wide=layout->faceSize*r.right/800,high=layout->faceSize*r.bottom/600;
- faceWindow=CreateWindowW(L"PinParty.Portrait",playing->name,WS_CHILD,
-  layout->faceX*r.right/800-wide/2,layout->faceY*r.bottom/600-high/2,wide,high,window,nullptr,self,nullptr);
- if(!faceWindow)return;
- // Leaves out the game's small green-peg counter, which overlaps the picture's top.
- HRGN shape=CreateEllipticRgn(0,0,wide+1,high+1);
- HRGN counter=CreateEllipticRgn(wide/2-13*wide/80,-15*high/80,wide/2+13*wide/80+1,4*high/80+1);
+constexpr POINT LABEL[]={{3481,277},{3516,242},{3554,209},{3593,179},{3634,152},{3678,128},{3722,106},{3768,88},{3815,73},{3864,62},{3912,53},{3962,48},
+  {4011,46},{4061,48},{4110,53},{4159,62},{4207,73},{4254,88},{4300,106},{4345,128},{4388,152},{4429,179},{4469,209},{4506,242},
+  {4541,277},{4556,302},{4561,330},{4554,359},{4537,383},{4512,398},{4484,403},{4455,396},{4431,379},{4404,351},{4374,325},{4343,302},
+  {4310,280},{4276,261},{4240,244},{4204,230},{4166,218},{4128,208},{4089,202},{4050,198},{4011,196},{3972,198},{3933,202},{3894,208},
+  {3856,218},{3819,230},{3782,244},{3747,261},{3712,280},{3679,302},{3648,325},{3619,351},{3591,379},{3567,396},{3539,403},{3510,398},
+  {3485,383},{3468,359},{3461,330},{3466,302}};
+constexpr RECT FACE{3600,310,4420,1130},LABEL_BOX{3410,0,4610,460},COUNTER{3875,170,4145,360};
+HWND showArt(const wchar_t* name,int art,RECT box,HRGN shape,const RECT& client){
+ auto x=[&](int v){return v*client.right/8000;};
+ auto y=[&](int v){return v*client.bottom/6000;};
+ // Leaves out the game's small green-peg counter, which overlaps both.
+ HRGN counter=CreateEllipticRgn(x(COUNTER.left),y(COUNTER.top),x(COUNTER.right)+1,y(COUNTER.bottom)+1);
  CombineRgn(shape,shape,counter,RGN_DIFF);DeleteObject(counter);
- SetWindowRgn(faceWindow,shape,FALSE);
- ShowWindow(faceWindow,SW_SHOWNA);
+ OffsetRgn(shape,-x(box.left),-y(box.top));
+ static ATOM kind=windowClass(L"PinParty.Portrait",artProc,(LPCWSTR)IDC_ARROW);(void)kind;
+ HWND w=CreateWindowW(L"PinParty.Portrait",name,WS_CHILD,x(box.left),y(box.top),x(box.right)-x(box.left),y(box.bottom)-y(box.top),window,nullptr,self,nullptr);
+ if(!w){DeleteObject(shape);return nullptr;}
+ SetWindowLongW(w,GWL_USERDATA,art);SetWindowRgn(w,shape,FALSE);ShowWindow(w,SW_SHOWNA);
+ return w;
+}
+void showPortrait(const Snapshot& s){
+ bool show=playing&&playing->portrait&&layout==&NIGHTS&&s.board&&s.state!=CharacterDialog&&s.state!=InitLevel;
+ if(show==(faceWindow!=nullptr))return;
+ if(!show){
+  DestroyWindow(faceWindow);faceWindow=nullptr;
+  if(labelWindow)DestroyWindow(labelWindow);
+  labelWindow=nullptr;return;
+ }
+ RECT r{};GetClientRect(window,&r);
+ if(!r.right||!r.bottom)return; // minimised
+ faceWindow=showArt(playing->name,playing->portrait,FACE,
+  CreateEllipticRgn(FACE.left*r.right/8000,FACE.top*r.bottom/6000,FACE.right*r.right/8000+1,FACE.bottom*r.bottom/6000+1),r);
+ if(!faceWindow||!playing->label||labelWindow)return;
+ constexpr int N=sizeof LABEL/sizeof *LABEL;
+ POINT at[N];
+ for(int i=0;i<N;i++)at[i]={LABEL[i].x*r.right/8000,LABEL[i].y*r.bottom/6000};
+ labelWindow=showArt(L"Power",playing->label,LABEL_BOX,CreatePolygonRgn(at,N,WINDING),r);
 }
 
 void clipGame(){
