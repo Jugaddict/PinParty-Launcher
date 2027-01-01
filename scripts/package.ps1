@@ -70,6 +70,8 @@ foreach ($file in Get-ChildItem $app -Recurse -File) {
     $copy = Join-Path "$out/check" $file.FullName.Substring($app.Length+1)
     if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash $copy).Hash) { throw "Package mismatch for $copy" }
 }
+& node "$PSScriptRoot/check-package.mjs" "$out/check"
+if ($LASTEXITCODE) { throw "Content integrity checks failed." }
 if (!$SigningThumbprint) {
     Write-Host 'Validated unsigned test package. No install feed issued.'
     return

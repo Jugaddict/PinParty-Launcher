@@ -4,14 +4,22 @@ PinParty connects your own Steam copies of Peggle Deluxe and Peggle Nights to th
 
 > **Not released yet.** PinParty is still being tested with the real games, so there is no Windows download under [Releases](https://github.com/Jugaddict/PinParty-Launcher/releases/latest) yet. If you still have an older `PinPartySetup.exe`, do not run it. See [Security](SECURITY.md).
 
-## Set up PinParty
+## Windows automatic updates
+
+For the signed distribution, use the published **PinParty.appinstaller** on Windows 10 build 19041 or later. Open PinParty from Start before joining a lobby. Windows checks for updates on each launch. If Peggle is open, leave PinParty running and close Peggle to let deferred map updates finish. Never install a validation build.
+
+Choose Akari in the Nights lobby and in the game. A green peg drops a Mini Akari ball. In Deluxe the original roster is unchanged.
+
+See [Windows updates](guides/windows-updates.md) for the release process, checks and removal. The following ZIP instructions apply only to the portable edition, which requires manual updates.
+
+## Portable setup
 
 You need Windows 10 (version 1903 or later) or Windows 11, and Peggle Deluxe, Peggle Nights or both installed through Steam. There is nothing to install.
 
 1. Open the [latest release](https://github.com/Jugaddict/PinParty-Launcher/releases/latest) and download the file named `PinParty` followed by the version, ending in `.zip`.
 2. Unzip it into a folder you will keep, such as Documents.
 3. Close Peggle, then open `PinParty.exe` in that folder. It checks each game separately.
-4. When it says **You're ready to play**, choose **Open PinParty** to go to the lobby, then choose **Connect companion** there.
+4. When it says **You're ready to play**, choose **Open PinParty** to go to the lobby, then choose **Connect app** there.
 
 ### Play
 
