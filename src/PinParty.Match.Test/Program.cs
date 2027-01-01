@@ -143,7 +143,7 @@ class Program {
     }
 
     // The lobby asks for Akari. The player opens the map and chooses in the game's own screen.
-    const string Mini = "GAME power 3 0\nGAME radius 19\nGAME teleport 1 24\nGAME power 5 0\nGAME ball drawn 100 300\nGAME picture 40 1\nGAME mini drawn 1 24\nGAME turn";
+    const string Mini = "GAME power 3 0\nGAME radius 19 0\nGAME teleport 1 24\nGAME power 5 0\nGAME ball drawn 100 300\nGAME picture 40 1\nGAME mini drawn 1 24\nGAME turn";
     static int Several(string dll, string game) {
         int bad = 0;
         foreach (string pick in new[] { "AKARI", "SAMPLE" })
