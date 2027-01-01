@@ -14,8 +14,8 @@ namespace PinParty.Match {
     /// native/src/protocol.hpp.
     /// </summary>
     public sealed class BridgeLink : IGameLink {
-        const int Size = 100, CommandAt = 20, StatusAt = 64;
-        const uint Magic = 0x31425050, Version = 1;
+        const int Size = 120, CommandAt = 20, StatusAt = 64;
+        const uint Magic = 0x31425050, Version = 2;
         const int GetMessageHook = 3;
         static readonly string[] Phases = { "waiting", "menu", "choose-map", "loading", "choosing", "verifying", "playing", "finished", "failed" };
         static readonly string[] Errors = { null, "unsupported-build", "game-busy", "character-unavailable", "character-unavailable", "character-mismatch",
@@ -118,6 +118,9 @@ namespace PinParty.Match {
         public string Details {
             get { return "stage=" + view.ReadInt32(StatusAt + 24) + " slot=" + view.ReadInt32(StatusAt + 28) + " power=" + view.ReadInt32(StatusAt + 32); }
         }
+
+        /// <summary>Button shown, Akari pressed, Akari active, greens split, guides granted.</summary>
+        public int[] Counters { get { var c = new int[5]; view.ReadArray(100, c, 0, 5); return c; } }
 
         public void Dispose() { view.Dispose(); file.Dispose(); }
 

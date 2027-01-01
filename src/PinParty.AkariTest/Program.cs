@@ -1,0 +1,48 @@
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Threading;
+using PinParty.Match;
+
+/// <summary>
+/// Adds Akari's button to a Peggle Nights that Steam started, and writes down what
+/// happened. It uses no network, installs nothing and changes no game file.
+/// </summary>
+class AkariTest {
+    static string log;
+    static void Say(string line) {
+        line = DateTime.Now.ToString("HH:mm:ss") + "  " + line;
+        Console.WriteLine(line);
+        File.AppendAllText(log, line + Environment.NewLine);
+    }
+
+    static int Main() {
+        string here = AppDomain.CurrentDomain.BaseDirectory;
+        log = Path.Combine(here, "akari-test-log.txt");
+        Console.Title = "PinParty Akari test";
+        Say("Akari test started. Keep this window open while you play.");
+        var games = new SteamGames(Path.Combine(here, "PinPartyBridge.dll"));
+        BridgeLink link = null;
+        try {
+            for (int i = 0; link == null; i++) {
+                try { link = (BridgeLink)games.TryAttach("nights"); }
+                catch (Win32Exception e) { Say("PROBLEM: Windows did not allow the connection (" + e.NativeErrorCode + ": " + e.Message + ")."); return Wait(1); }
+                if (i == 0 && link == null) Say("Start Peggle Nights from Steam, in a window. Waiting for it...");
+                if (link == null) Thread.Sleep(1000);
+            }
+            Say("Connected to Peggle Nights. Open a Quick Play level to reach the character menu.");
+            string[] words = { "Akari's button is showing in the character menu.", "Akari pressed. Now press Play.", "Akari's power is ON for this level.", "Green peg: ball split.", "Next turn: guide granted." };
+            var before = link.Counters;
+            while (link.Alive) {
+                link.Read(); // also tells the bridge this window is still open
+                var now = link.Counters;
+                for (int i = 0; i < words.Length; i++) for (int n = before[i]; n < now[i]; n++) Say(words[i]);
+                before = now;
+                Thread.Sleep(200);
+            }
+            Say("Peggle Nights closed. Test finished.");
+            return Wait(0);
+        } finally { if (link != null) link.Dispose(); }
+    }
+    static int Wait(int code) { Console.WriteLine("The log is in " + log + ". Press Enter to close."); Console.ReadLine(); return code; }
+}

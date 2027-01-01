@@ -4,7 +4,7 @@
 #include <cstdint>
 namespace pinparty {
 constexpr uint32_t MAGIC=0x31425050; // "PPB1"
-constexpr uint32_t VERSION=1;
+constexpr uint32_t VERSION=2;
 
 enum class Phase:uint32_t{Idle,Menu,ChooseMap,Loading,Choosing,Verifying,Playing,Finished,Failed};
 enum class Error:uint32_t{
@@ -36,7 +36,9 @@ struct Shared{
  uint32_t bridgeBeat;
  Command command;
  Status status;
+ // Counters for the test tool. They only ever rise.
+ uint32_t buttonShown,akariChosen,akariActive,greens,guides;
 };
 #pragma pack(pop)
-static_assert(sizeof(Command)==44&&sizeof(Status)==36&&sizeof(Shared)==100);
+static_assert(sizeof(Command)==44&&sizeof(Status)==36&&sizeof(Shared)==120);
 }
