@@ -31,14 +31,19 @@ class AkariTest {
                 if (link == null) Thread.Sleep(1000);
             }
             Say("Connected to Peggle Nights. Open a Quick Play level to reach the character menu.");
-            string[] words = { "Akari's button is showing in the character menu.", "Akari pressed. Now press Play.", "Akari's power is ON for this level.", "Green peg: ball split.", "Next turn: guide granted." };
-            var before = link.Counters;
+            string[] words = { "Akari's button is showing in the character menu.", "Akari SELECTED. Now press Play.", "Akari's power is ON for this level.", "Green peg: ball split.", "Next turn: guide granted.", "Another character was clicked, so Akari was let go.", "PROBLEM: Akari's power could not be turned on.", "PROBLEM: the game refused the guide. Play continues without it." };
+            string[] names = { "power", "turn", "close", "guide" };
+            for (int i = 0; i < names.Length; i++) Say("  [" + names[i] + " " + link.FunctionStart(i) + "]");
+            int faults = link.Faults;
+            var before = link.Counters; string readings = "";
             while (link.Alive) {
                 link.Read(); // also tells the bridge this window is still open
                 var now = link.Counters;
                 for (int i = 0; i < words.Length; i++) for (int n = before[i]; n < now[i]; n++) Say(words[i]);
                 before = now;
-                Thread.Sleep(200);
+                if (link.Readings != readings) Say("  [" + (readings = link.Readings) + "]");
+                if (link.Faults != faults) { faults = link.Faults; Say("PROBLEM: memory error in the game, " + link.FaultDetails); }
+                Thread.Sleep(50);
             }
             Say("Peggle Nights closed. Test finished.");
             return Wait(0);

@@ -28,9 +28,9 @@ Build with `build.cmd` in an x86 Visual Studio prompt after `git submodule updat
 
 ## Akari
 
-Akari plays through Bjorn's tile, which every profile has. While she is selected, green pegs split the ball and the next turn gets the guide (Lunar Echo). The bridge confirms Bjorn's tile loaded, then turns her ability on for that board only. If either step fails, the round fails. It never continues as Bjorn.
+Akari plays through Bjorn's tile, which every profile has. While she is selected, green pegs split the ball and the next turn gets the guide (Lunar Echo). Her ability is turned on for that board only, and works whichever original character is underneath. If it can't be turned on, the round fails. It never continues as someone else.
 
-- **By hand:** with PinParty open and no round running, her button fills the empty twelfth place in the Nights picker. Press it, then Play. Pressing it again, or choosing another character, turns her off. Rounds hide the button, because the lobby's choice stands.
+- **By hand:** with PinParty open and no round running, her button fills the empty twelfth place in the Nights picker. Press it and a green banner says she is selected, then press Play. Choosing another character lets her go. Rounds hide the button, because the lobby's choice stands.
 - The game still shows Bjorn's portrait and name.
 - Moonfall 0.4.1 only reacted to explicit power ids. The game sends 0 for a normal green peg, as Moonfall 0.6.0's live log shows, so that version most likely never triggered in play. The bridge handles 0.
 - Moonfall 0.6.0 replaced Lunar Echo with Lunar Orbit and needs a rebuilt `main.pak`. The bridge doesn't use it.

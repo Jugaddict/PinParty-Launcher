@@ -14,8 +14,8 @@ namespace PinParty.Match {
     /// native/src/protocol.hpp.
     /// </summary>
     public sealed class BridgeLink : IGameLink {
-        const int Size = 120, CommandAt = 20, StatusAt = 64;
-        const uint Magic = 0x31425050, Version = 2;
+        const int Size = 488, CommandAt = 20, StatusAt = 64;
+        const uint Magic = 0x31425050, Version = 4;
         const int GetMessageHook = 3;
         static readonly string[] Phases = { "waiting", "menu", "choose-map", "loading", "choosing", "verifying", "playing", "finished", "failed" };
         static readonly string[] Errors = { null, "unsupported-build", "game-busy", "character-unavailable", "character-unavailable", "character-mismatch",
@@ -119,8 +119,26 @@ namespace PinParty.Match {
             get { return "stage=" + view.ReadInt32(StatusAt + 24) + " slot=" + view.ReadInt32(StatusAt + 28) + " power=" + view.ReadInt32(StatusAt + 32); }
         }
 
-        /// <summary>Button shown, Akari pressed, Akari active, greens split, guides granted.</summary>
-        public int[] Counters { get { var c = new int[5]; view.ReadArray(100, c, 0, 5); return c; } }
+        /// <summary>Button shown, Akari pressed, active, greens split, guides granted, let go, failed, guide failed.</summary>
+        public int[] Counters { get { var c = new int[8]; view.ReadArray(100, c, 0, 8); return c; } }
+        /// <summary>How many memory errors the game has had since PinParty connected.</summary>
+        public int Faults { get { return view.ReadInt32(148); } }
+        public string FaultDetails {
+            get {
+                return "at " + Hex(152, 1) + " access " + Hex(156, 1) + " target " + Hex(160, 1) + Environment.NewLine +
+                    "    eax ebx ecx edx esi edi ebp esp flags: " + Hex(164, 9) + Environment.NewLine +
+                    "    stack: " + Hex(200, 16) + Environment.NewLine + "    code from 8 bytes before: " + Hex(264, 8);
+            }
+        }
+        /// <summary>First bytes of the four game functions Akari depends on, to confirm how they take their values.</summary>
+        public string FunctionStart(int index) { return Hex(296 + 48 * index, 12); }
+        string Hex(int at, int count) {
+            var text = new StringBuilder();
+            for (int i = 0; i < count; i++) text.Append(view.ReadUInt32(at + 4 * i).ToString("X8")).Append(' ');
+            return text.ToString().TrimEnd();
+        }
+        /// <summary>Board state, the original character's power, and the last click in the picker.</summary>
+        public string Readings { get { var r = new int[4]; view.ReadArray(132, r, 0, 4); return "state " + r[0] + ", power " + r[1] + ", click " + r[2] + "," + r[3]; } }
 
         public void Dispose() { view.Dispose(); file.Dispose(); }
 

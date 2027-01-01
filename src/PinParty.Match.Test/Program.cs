@@ -112,7 +112,7 @@ class Program {
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title);
     [DllImport("user32")] static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
     // The player opens a board without a round, presses Akari's button and then Play.
-    static bool Button(RoundRunner run, System.Diagnostics.Process p, Func<string> heard) {
+    static bool Button(RoundRunner run, System.Diagnostics.Process p, Func<string> heard, bool badGuide) {
         IntPtr game = IntPtr.Zero, tile = IntPtr.Zero;
         for (int i = 0; i < 100 && tile == IntPtr.Zero; i++) {
             run.Tick(); Thread.Sleep(100);
@@ -122,23 +122,27 @@ class Program {
         Console.WriteLine("BUTTON shown=" + (tile != IntPtr.Zero));
         if (tile == IntPtr.Zero) return false;
         SendMessage(tile, 0x202, IntPtr.Zero, IntPtr.Zero);
+        SendMessage(tile, 0x202, IntPtr.Zero, IntPtr.Zero); // a second click must not undo the first
+        for (int i = 0; i < 5; i++) { run.Tick(); Thread.Sleep(100); }
+        bool banner = FindWindowEx(game, IntPtr.Zero, "PinParty.Banner", null) != IntPtr.Zero;
+        Console.WriteLine("BUTTON banner=" + banner);
         SendMessage(game, 0x202, IntPtr.Zero, new IntPtr(474 | 536 << 16));
         for (int i = 0; i < 60; i++) { run.Tick(); Thread.Sleep(100); }
         bool gone = FindWindowEx(game, IntPtr.Zero, "PinParty.Akari", null) == IntPtr.Zero;
-        bool works = heard().Contains("GAME power 3 0\nGAME power 5 0\nGAME turn 0 0\nGAME activate 1 1");
+        bool works = heard().Contains("GAME power 3 0\nGAME power 5 0\nGAME turn 0 0\n" + (badGuide ? "GAME turn" : "GAME activate 1 1")) && !heard().Contains("registers lost") && !p.HasExited;
         Console.WriteLine("BUTTON hidden in play=" + gone + " ability=" + works);
-        return gone && works;
+        return banner && gone && works;
     }
 
     static int Attach(string dll, string game) {
         int bad = 0;
-        foreach (var test in new[] { "akari", "kat", "locked", "custom", "button" }) {
-            using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(game, test == "locked" ? "--locked" : test == "button" ? "--manual" : "") { UseShellExecute = false, RedirectStandardOutput = true }))
+        foreach (var test in new[] { "akari", "kat", "locked", "custom", "button", "badguide" }) {
+            using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(game, test == "locked" ? "--locked" : test == "button" ? "--manual" : test == "badguide" ? "--manual --badguide" : "") { UseShellExecute = false, RedirectStandardOutput = true }))
             using (var run = new RoundRunner(new SteamGames(dll), new Pc())) {
                 string heard = "";
                 p.OutputDataReceived += (o, e) => { if (e.Data != null) heard += e.Data + "\n"; };
                 p.BeginOutputReadLine(); Thread.Sleep(1500);
-                if (test == "button") { if (!Button(run, p, () => heard)) { bad++; Console.WriteLine(heard); } if (!p.HasExited) p.Kill(); continue; }
+                if (test == "button" || test == "badguide") { if (!Button(run, p, () => heard, test == "badguide")) { bad++; Console.WriteLine(heard); } if (!p.HasExited) p.Kill(); continue; }
                 var round = R(test, test == "locked" || test == "custom" ? "hu" : test); round.Stage = 2; round.Slot = 3;
                 if (test == "custom") { round.Stage = round.Slot = -1; round.MapId = "moonfall-shrine"; }
                 run.Assign(round);
@@ -152,6 +156,7 @@ class Program {
                 bool ok = test == "locked" ? s.Error == "character-mismatch" : test == "custom" ? s.Phase == "choose-map" : s.Final && top == 125000 && s.MapConfirmed && s.CharacterConfirmed;
                 // Akari's green must split (3) and grant a guide next turn. Everyone else's must reach the game unchanged.
                 if (test == "akari") ok &= heard.Contains("GAME power 3 0\nGAME power 5 0\nGAME turn 0 0\nGAME activate 1 1");
+                if (test == "akari") ok &= !heard.Contains("registers lost");
                 if (test == "kat") ok &= heard.Contains("GAME power 0 0") && !heard.Contains("activate");
                 if (!ok) { bad++; Console.WriteLine(heard); }
                 if (!p.HasExited) p.Kill(); p.WaitForExit(5000);

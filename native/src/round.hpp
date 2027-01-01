@@ -113,7 +113,9 @@ private:
  }
  void verify(const Snapshot& s,uint32_t now){
   power=s.power;
-  bool matches=powerMatches(*hero,power);
+  // A custom ability replaces whichever original character is underneath.
+  bool custom=hero->ability!=Ability::Native;
+  bool matches=custom||powerMatches(*hero,power);
   if(!matches&&power!=0&&now-since>1500)return fail(Error::CharacterMismatch);
   if(!sample(s.score,now)&&score<0){
    if(now-since>12000)fail(Error::ScoreUnavailable);
@@ -121,8 +123,7 @@ private:
   }
   // Power 0 means this edition cannot be read back. Report that, don't guess.
   if(!matches&&now-since<=6000)return;
-  // A custom ability must know which character it stands on.
-  if(hero->ability!=Ability::Native&&(!matches||!game.enable(hero->ability,logic)))
+  if(custom&&!game.enable(hero->ability,logic))
    return fail(Error::CharacterUnavailable);
   if(matches)flags|=CONFIRMED_CHARACTER;
   if(game.scoreIsExperimental())flags|=EXPERIMENTAL_SCORE;

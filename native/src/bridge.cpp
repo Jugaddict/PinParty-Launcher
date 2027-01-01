@@ -32,6 +32,7 @@ const Layout* layout=nullptr;
 HMODULE self=nullptr;
 HWND window=nullptr;
 Shared* shared=nullptr;
+bool ownClick=false; // true while the bridge itself is clicking
 
 bool allows(const void* at,size_t size,DWORD protect){
  MEMORY_BASIC_INFORMATION m{};
@@ -44,40 +45,77 @@ bool readable(const void* at,size_t size){return allows(at,size,READ);}
 template<class T> T& field(const void* base,int offset){return *reinterpret_cast<T*>(Bytes(base)+offset);}
 
 // ---- Akari ---------------------------------------------------------------
-// The three functions below are hooked the first time Akari is chosen, and
-// behave exactly like the originals unless she is playing the current board.
-using PowerFn=void(__fastcall*)(void*,void*,void*,void*,int,int);
-using TurnFn=void(__fastcall*)(void*,void*);
-using CloseFn=char*(__fastcall*)(void*,void*);
-PowerFn originalPower;TurnFn originalTurn;CloseFn originalClose;
-LunarEcho echo;
+// One function is hooked, the first time Akari is chosen. Peggle Nights was built
+// with optimisations that pass values in registers a normal C++ function may
+// overwrite, so the hook saves every register, edits only the power id on the
+// stack and then jumps to the original.
 constexpr unsigned POWER=0x46E9C0,TURN=0x46B950,CLOSE=0x466E80,GUIDE=0x46AA40;
-void __fastcall onPower(void* logic,void* edx,void* ball,void* peg,int id,int extra){
- int result=echo.green(logic,id,ball&&peg);
- if(result!=id)shared->greens++;
- originalPower(logic,edx,ball,peg,result,extra);
+void* originalPower=nullptr;
+LunarEcho echo;
+extern "C" void __cdecl pinpartyGreen(uint32_t* f){
+ // edi esi ebp esp ebx edx ecx eax flags | return ball peg id extra
+ int id=int(f[12]),result=echo.green((void*)f[6],id,f[10]&&f[11]);
+ if(result!=id){f[12]=uint32_t(result);shared->greens++;}
 }
-void __fastcall onTurn(void* logic,void* edx){
- originalTurn(logic,edx);
- if(!echo.turn(logic))return;
- shared->guides++;
- reinterpret_cast<void(__thiscall*)(void*,int,int)>(GUIDE)(logic,SuperGuide,1);
+#ifdef _MSC_VER
+__declspec(naked) void onPower(){
+ __asm{
+  pushfd
+  pushad
+  cld
+  push esp
+  call pinpartyGreen
+  add esp,4
+  popad
+  popfd
+  jmp dword ptr [originalPower]
+ }
 }
-char* __fastcall onClose(void* logic,void* edx){
- if(logic==echo.owner)echo.clear();
- return originalClose(logic,edx);
+#else
+__attribute__((naked)) void onPower(){
+ asm("pushfl;pushal;cld;pushl %%esp;call _pinpartyGreen;addl $4,%%esp;popal;popfl;jmp *%0"::"m"(originalPower));
 }
+#endif
 bool hookAkari(){
  static int state=0; // 0 untried, 1 ready, -1 unavailable
  if(state)return state>0;
  state=-1;
- for(unsigned at:{POWER,TURN,CLOSE,GUIDE})if(!allows((void*)at,16,CODE))return false;
+ for(unsigned at:{POWER,GUIDE})if(!allows((void*)at,16,CODE))return false;
  if(MH_Initialize()!=MH_OK)return false;
- if(MH_CreateHook((void*)POWER,(void*)onPower,(void**)&originalPower)!=MH_OK||
-    MH_CreateHook((void*)TURN,(void*)onTurn,(void**)&originalTurn)!=MH_OK||
-    MH_CreateHook((void*)CLOSE,(void*)onClose,(void**)&originalClose)!=MH_OK||
-    MH_EnableHook(MH_ALL_HOOKS)!=MH_OK){MH_Uninitialize();return false;}
+ if(MH_CreateHook((void*)POWER,(void*)onPower,&originalPower)!=MH_OK||MH_EnableHook((void*)POWER)!=MH_OK){
+  MH_Uninitialize();return false;
+ }
  state=1;return true;
+}
+void activateGuide(void* logic){
+ reinterpret_cast<void(__thiscall*)(void*,int,int)>(GUIDE)(logic,SuperGuide,1);
+}
+// The guide is a bonus. If the game refuses it, play goes on without it.
+void grantGuide(const Snapshot& s){
+ static bool broken=false;
+ if(!echo.nextTurn(s.logic,s.state)||broken)return;
+#ifdef _MSC_VER
+ __try{activateGuide(const_cast<void*>(s.logic));shared->guides++;}
+ __except(EXCEPTION_EXECUTE_HANDLER){broken=true;shared->guideFailed++;}
+#else
+ activateGuide(const_cast<void*>(s.logic));shared->guides++;
+#endif
+}
+
+// Notes where a memory error happened and lets the game handle it as usual.
+LONG CALLBACK noteFault(EXCEPTION_POINTERS* e){
+ if(e->ExceptionRecord->ExceptionCode!=EXCEPTION_ACCESS_VIOLATION)return EXCEPTION_CONTINUE_SEARCH;
+ static LONG inside=0;
+ if(InterlockedExchange(&inside,1))return EXCEPTION_CONTINUE_SEARCH;
+ Fault& f=shared->fault;const CONTEXT& c=*e->ContextRecord;
+ f.at=c.Eip;f.access=uint32_t(e->ExceptionRecord->ExceptionInformation[0]);f.target=uint32_t(e->ExceptionRecord->ExceptionInformation[1]);
+ const uint32_t r[]={c.Eax,c.Ebx,c.Ecx,c.Edx,c.Esi,c.Edi,c.Ebp,c.Esp,c.EFlags};
+ std::memcpy(f.registers,r,sizeof r);
+ if(readable((void*)c.Esp,sizeof f.stack))std::memcpy(f.stack,(void*)c.Esp,sizeof f.stack);
+ if(readable((void*)(c.Eip-8),sizeof f.code))std::memcpy(f.code,(void*)(c.Eip-8),sizeof f.code);
+ f.count++;
+ InterlockedExchange(&inside,0);
+ return EXCEPTION_CONTINUE_SEARCH;
 }
 
 // ---- Game ----------------------------------------------------------------
@@ -150,9 +188,11 @@ struct Peggle:Game{
  static void click(int x,int y){
   RECT r{};GetClientRect(window,&r);
   LPARAM at=MAKELPARAM(x*r.right/800,y*r.bottom/600);
+  ownClick=true;
   SendMessageW(window,WM_MOUSEMOVE,0,at);
   SendMessageW(window,WM_LBUTTONDOWN,MK_LBUTTON,at);
   SendMessageW(window,WM_LBUTTONUP,0,at);
+  ownClick=false;
  }
  void clickTile(int tile)override{click(260+72*(tile%2),159+72*(tile/2));}
  void clickPlay()override{click(layout->playX,layout->playY);}
@@ -167,10 +207,44 @@ Round current(game);
 // ---- Akari's button --------------------------------------------------------
 // Sits in the twelfth, empty place of the game's two-column picker.
 AkariButton button(game);
-HWND tileWindow=nullptr;
+HWND tileWindow=nullptr,bannerWindow=nullptr;
 bool addedClip=false;
+constexpr COLORREF SELECTED=RGB(60,255,170);
+void label(HDC dc,RECT r,const wchar_t* text,int height){
+ HFONT font=CreateFontW(-height*3/4,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Arial Narrow");
+ HGDIOBJ old=SelectObject(dc,font);
+ SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(10,20,40));
+ DrawTextW(dc,text,-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+ DeleteObject(SelectObject(dc,old));
+}
+LRESULT CALLBACK bannerProc(HWND w,UINT m,WPARAM a,LPARAM l){
+ if(m==WM_PAINT){
+  PAINTSTRUCT p;HDC dc=BeginPaint(w,&p);
+  RECT r;GetClientRect(w,&r);
+  HBRUSH back=CreateSolidBrush(SELECTED);FillRect(dc,&r,back);DeleteObject(back);
+  label(dc,r,L"AKARI SELECTED  -  press Play",r.bottom-6);
+  EndPaint(w,&p);return 0;
+ }
+ return DefWindowProcW(w,m,a,l);
+}
+// Watches the player's own clicks, to let Akari go when they pick someone else.
+WNDPROC gameProc=nullptr;
+bool gameUnicode=false;
+LRESULT CALLBACK watchClicks(HWND w,UINT m,WPARAM a,LPARAM l){
+ if(m==WM_LBUTTONUP&&!ownClick&&button.visible){
+  RECT r{};GetClientRect(w,&r);
+  if(r.right&&r.bottom){
+   int x=short(LOWORD(l))*800/r.right,y=short(HIWORD(l))*600/r.bottom;
+   shared->clickX=x;shared->clickY=y;
+   bool had=button.chosen;
+   button.pickerClicked(x,y);
+   if(had&&!button.chosen)shared->akariDropped++;
+  }
+ }
+ return gameUnicode?CallWindowProcW(gameProc,w,m,a,l):CallWindowProcA(gameProc,w,m,a,l);
+}
 LRESULT CALLBACK tileProc(HWND w,UINT m,WPARAM a,LPARAM l){
- if(m==WM_LBUTTONUP){button.press();if(button.chosen)shared->akariChosen++;InvalidateRect(w,nullptr,FALSE);return 0;}
+ if(m==WM_LBUTTONUP){button.press();shared->akariChosen++;return 0;}
  if(m==WM_ERASEBKGND)return 1;
  if(m==WM_PAINT){
   PAINTSTRUCT p;HDC dc=BeginPaint(w,&p);
@@ -180,13 +254,31 @@ LRESULT CALLBACK tileProc(HWND w,UINT m,WPARAM a,LPARAM l){
   SetStretchBltMode(dc,HALFTONE);SetBrushOrgEx(dc,0,0,nullptr);
   StretchBlt(dc,0,0,r.right,r.bottom,from,0,0,96,96,SRCCOPY);
   SelectObject(from,old);DeleteDC(from);
-  HBRUSH edge=CreateSolidBrush(button.chosen?RGB(90,255,225):RGB(70,60,130));
-  for(int i=0;i<(button.chosen?4:2);i++){FrameRect(dc,&r,edge);InflateRect(&r,-1,-1);}
+  HBRUSH edge=CreateSolidBrush(button.chosen?SELECTED:RGB(70,60,130));
+  if(button.chosen){
+   RECT bar=r;bar.top=r.bottom*7/10;
+   FillRect(dc,&bar,edge);label(dc,bar,L"SELECTED",bar.bottom-bar.top-4);
+  }
+  for(int i=0;i<(button.chosen?5:2);i++){FrameRect(dc,&r,edge);InflateRect(&r,-1,-1);}
   DeleteObject(edge);EndPaint(w,&p);return 0;
  }
  return DefWindowProcW(w,m,a,l);
 }
+void showBanner(bool on){
+ if(on==(bannerWindow!=nullptr))return;
+ if(tileWindow)InvalidateRect(tileWindow,nullptr,FALSE);
+ if(!on){DestroyWindow(bannerWindow);bannerWindow=nullptr;return;}
+ static ATOM kind=0;
+ if(!kind){
+  WNDCLASSW c{};c.lpfnWndProc=bannerProc;c.hInstance=self;c.lpszClassName=L"PinParty.Banner";
+  kind=RegisterClassW(&c);
+ }
+ RECT r{};GetClientRect(window,&r);
+ bannerWindow=CreateWindowW(L"PinParty.Banner",L"Akari selected",WS_CHILD|WS_VISIBLE,
+  250*r.right/800,6*r.bottom/600,300*r.right/800,32*r.bottom/600,window,nullptr,self,nullptr);
+}
 void showButton(){
+ showBanner(button.visible&&button.chosen);
  if(button.visible==(tileWindow!=nullptr))return;
  if(!button.visible){
   DestroyWindow(tileWindow);tileWindow=nullptr;
@@ -242,7 +334,12 @@ void publish(){
 void step(){
  uint32_t now=GetTickCount();
  receive(now);current.tick(now);
- button.tick(game.read(),!current.active()&&now-beatAt<15000);showButton();
+ Snapshot s=game.read();
+ bool failed=button.failed;
+ button.tick(s,!current.active()&&now-beatAt<15000);showButton();
+ grantGuide(s);
+ if(button.failed&&!failed)shared->akariFailed++;
+ shared->boardState=s.board?s.state:-1;shared->basePower=s.power;
  publish();
 }
 bool busy=false;
@@ -290,6 +387,13 @@ void attach(){
  HMODULE pinned;
  GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN|GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,(LPCWSTR)self,&pinned);
  if(!SetTimer(window,0x5050,100,onTimer))return;
+ if(layout==&NIGHTS){
+  const unsigned at[]={POWER,TURN,CLOSE,GUIDE};
+  for(int i=0;i<4;i++)if(readable((void*)at[i],48))std::memcpy(shared->code[i],(void*)at[i],48);
+ }
+ AddVectoredExceptionHandler(0,noteFault);
+ gameUnicode=IsWindowUnicode(window)!=0;
+ gameProc=gameUnicode?(WNDPROC)SetWindowLongW(window,GWL_WNDPROC,(LONG)watchClicks):(WNDPROC)SetWindowLongA(window,GWL_WNDPROC,(LONG)watchClicks);
  shared->edition=uint32_t(layout->edition);
 }
 }

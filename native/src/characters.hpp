@@ -25,8 +25,8 @@ constexpr Character CHARACTERS[]={
  {"cinderbottom",8,7,FireBall,Ability::Native},
  {"hu",9,9,ZenShot,Ability::Native},
  {"marina",-1,10,Electrobolt,Ability::Native},
- // Akari plays through Bjorn's tile, which every profile has. Her ability
- // replaces his while she is selected. The in-game portrait stays Bjorn's.
+ // Akari presses Bjorn's tile, which every profile has, so that the game has a
+ // character to draw. Her ability works whichever original is underneath.
  {"akari",-1,0,SuperGuide,Ability::LunarEcho},
 };
 inline const Character* find(const char* id){
