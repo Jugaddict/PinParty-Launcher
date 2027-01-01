@@ -53,11 +53,15 @@ PowerFn originalPower;TurnFn originalTurn;CloseFn originalClose;
 LunarEcho echo;
 constexpr unsigned POWER=0x46E9C0,TURN=0x46B950,CLOSE=0x466E80,GUIDE=0x46AA40;
 void __fastcall onPower(void* logic,void* edx,void* ball,void* peg,int id,int extra){
- originalPower(logic,edx,ball,peg,echo.green(logic,id,ball&&peg),extra);
+ int result=echo.green(logic,id,ball&&peg);
+ if(result!=id)shared->greens++;
+ originalPower(logic,edx,ball,peg,result,extra);
 }
 void __fastcall onTurn(void* logic,void* edx){
  originalTurn(logic,edx);
- if(echo.turn(logic))reinterpret_cast<void(__thiscall*)(void*,int,int)>(GUIDE)(logic,SuperGuide,1);
+ if(!echo.turn(logic))return;
+ shared->guides++;
+ reinterpret_cast<void(__thiscall*)(void*,int,int)>(GUIDE)(logic,SuperGuide,1);
 }
 char* __fastcall onClose(void* logic,void* edx){
  if(logic==echo.owner)echo.clear();
@@ -154,7 +158,7 @@ struct Peggle:Game{
  void clickPlay()override{click(layout->playX,layout->playY);}
  bool enable(Ability ability,const void* logic)override{
   if(ability!=Ability::LunarEcho||!nights()||!hookAkari())return false;
-  echo.select(logic);return true;
+  echo.select(logic);shared->akariActive++;return true;
  }
  void disable()override{echo.clear();}
 } game;
@@ -166,7 +170,7 @@ AkariButton button(game);
 HWND tileWindow=nullptr;
 bool addedClip=false;
 LRESULT CALLBACK tileProc(HWND w,UINT m,WPARAM a,LPARAM l){
- if(m==WM_LBUTTONUP){button.press();InvalidateRect(w,nullptr,FALSE);return 0;}
+ if(m==WM_LBUTTONUP){button.press();if(button.chosen)shared->akariChosen++;InvalidateRect(w,nullptr,FALSE);return 0;}
  if(m==WM_ERASEBKGND)return 1;
  if(m==WM_PAINT){
   PAINTSTRUCT p;HDC dc=BeginPaint(w,&p);
@@ -200,6 +204,7 @@ void showButton(){
   332*r.right/800-wide/2,519*r.bottom/600-high/2,wide,high,window,nullptr,self,nullptr);
  LONG style=GetWindowLongW(window,GWL_STYLE);
  // Stops the game from drawing over the button while it is up.
+ if(tileWindow)shared->buttonShown++;
  if(tileWindow&&!(style&WS_CLIPCHILDREN)){SetWindowLongW(window,GWL_STYLE,style|WS_CLIPCHILDREN);addedClip=true;}
 }
 

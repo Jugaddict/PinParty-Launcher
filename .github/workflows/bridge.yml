@@ -30,10 +30,36 @@ jobs:
         run: |
           native/out/test/PinParty.Match.Test.exe --attach native/out/PinPartyBridge.dll native/out/PeggleNights.exe
           if ($LASTEXITCODE) { exit 1 }
+      - name: Build the Akari test kit
+        run: |
+          dotnet build src/PinParty.AkariTest -c Release -o native/out/kit
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item native/out/PinPartyBridge.dll, native/AKARI-TEST.txt native/out/kit
+          Remove-Item native/out/kit/*.pdb
+          $game = Start-Process native/out/PeggleNights.exe --manual -PassThru
+          $tool = Start-Process native/out/kit/PinPartyAkariTest.exe -PassThru -WorkingDirectory native/out/kit
+          Start-Sleep 15
+          Stop-Process $tool, $game
+          Get-Content native/out/kit/akari-test-log.txt
+          if (-not (Select-String 'button is showing' native/out/kit/akari-test-log.txt)) { exit 1 }
+          Remove-Item native/out/kit/akari-test-log.txt
+      - name: Scan the test kit with current Microsoft Defender signatures
+        timeout-minutes: 6
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Service WinDefend -StartupType Automatic -ErrorAction SilentlyContinue
+          Start-Service WinDefend -ErrorAction SilentlyContinue
+          Update-MpSignature
+          Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          # The harmless EICAR test text proves that this scanner really detects things.
+          $probe = "$env:RUNNER_TEMP\probe"; New-Item -ItemType Directory $probe | Out-Null
+          [IO.File]::WriteAllText("$probe\eicar.com", 'X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')
+          & $mp -Scan -ScanType 3 -File $probe -DisableRemediation; if ($LASTEXITCODE -ne 2) { throw "Scanner did not detect the test file ($LASTEXITCODE)" }
+          & $mp -Scan -ScanType 3 -File "$pwd\native\out\kit" -DisableRemediation; if ($LASTEXITCODE -ne 0) { throw "Defender reported the kit ($LASTEXITCODE)" }
+          Get-FileHash native/out/kit/* | Format-Table Hash, Path -AutoSize -Wrap
+          exit 0
       - uses: actions/upload-artifact@v4
         with:
-          name: real-game-check
-          path: |
-            native/out/PinPartyBridge.dll
-            native/out/test/PinParty.Match*.exe
-            native/out/test/PinParty.Match.dll
+          name: akari-test
+          path: native/out/kit

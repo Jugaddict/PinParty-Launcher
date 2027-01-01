@@ -19,6 +19,7 @@ Haggle's loader is not used. It moves PopCap's unpacked game program into `mods/
 | `src/round.hpp` | Round rules, with no Windows or game code |
 | `src/characters.hpp` | Characters: id, picker tile, expected power, ability |
 | `src/lunar_echo.hpp` | Akari's ability |
+| `src/akari_button.hpp` | Rules for her button in the picker |
 | `src/bridge.cpp` | Game memory, input, hooks and the link to PinParty |
 | `src/protocol.hpp` | Shared memory, mirrored in `src/PinParty.Match/BridgeLink.cs` |
 | `test/` | Rule tests and a stand-in game window |
@@ -29,6 +30,7 @@ Build with `build.cmd` in an x86 Visual Studio prompt after `git submodule updat
 
 Akari plays through Bjorn's tile, which every profile has. While she is selected, green pegs split the ball and the next turn gets the guide (Lunar Echo). The bridge confirms Bjorn's tile loaded, then turns her ability on for that board only. If either step fails, the round fails. It never continues as Bjorn.
 
+- **By hand:** with PinParty open and no round running, her button fills the empty twelfth place in the Nights picker. Press it, then Play. Pressing it again, or choosing another character, turns her off. Rounds hide the button, because the lobby's choice stands.
 - The game still shows Bjorn's portrait and name.
 - Moonfall 0.4.1 only reacted to explicit power ids. The game sends 0 for a normal green peg, as Moonfall 0.6.0's live log shows, so that version most likely never triggered in play. The bridge handles 0.
 - Moonfall 0.6.0 replaced Lunar Echo with Lunar Orbit and needs a rebuilt `main.pak`. The bridge doesn't use it.
@@ -49,6 +51,7 @@ Akari plays through Bjorn's tile, which every profile has. While she is selected
 | Marina | Haggle does not list her power id. Any id of 14 or more is accepted |
 | Deluxe character | Chosen automatically, but cannot be read back yet. Reported as not confirmed |
 | Deluxe score | Inferred from two matching fields. Reported as experimental |
+| Akari's button | Drawn as a small window over the game. It may not show in full screen |
 | Next round | The player returns to the main menu first |
 | Builds | Peggle Deluxe 1.01 and Peggle Nights 1.0 only |
 
@@ -60,7 +63,9 @@ Akari plays through Bjorn's tile, which every profile has. While she is selected
 
 ## Real-game check
 
-Use your own Steam copy and a spare player profile. Download `real-game-check` from the latest Bridge run, put the files in one folder, and keep antivirus on. If it raises an alert, stop and record it.
+Start with the `akari-test` kit from the latest Bridge run. [AKARI-TEST.txt](AKARI-TEST.txt) has the steps. It needs no website and writes `akari-test-log.txt`.
+
+Then check whole rounds, built from this repository, with a spare player profile and antivirus on:
 
 ```
 PinParty.Match.Test.exe --play PinPartyBridge.dll nights kat 0 0
@@ -70,4 +75,4 @@ PinParty.Match.Test.exe --play PinPartyBridge.dll nights marina 0 0
 PinParty.Match.Test.exe --play PinPartyBridge.dll deluxe bjorn 0 0
 ```
 
-For each, record the printed lines, whether the right map and character appeared, and whether the final score equals the results screen. For Akari, hit a green peg and check that the ball splits and the next turn has the guide. In the third line, open Moonfall Shrine by hand and note the printed stage and slot.
+Record the printed lines, whether the right map and character appeared, and whether the final score equals the results screen. In the third line, open Moonfall Shrine by hand and note the printed stage and slot.
