@@ -38,7 +38,7 @@ Akari plays through Bjorn's tile, which every profile has. While she is selected
 - During play her picture and the name of her power are shaped windows over the original's.
 - The game's own Multiball makes the extra ball, so it scores, hits pegs and can land in the bucket like any other. The bridge then moves it to a random place along the top, as the game does for a Spooky Ball, and draws it with her picture. The game's "Multiball" text still shows. If the move or the picture fails, play goes on with a plain extra ball.
 - Her hitbox is a circle of radius 19 (a plain ball is 6), the best fit for her picture, because the game only has round balls. If she hardly moves for 200 physics steps (about two seconds) she shrinks to 6 and falls through.
-- The addresses for balls and pictures come from [Peggle Nights Online](https://github.com/supermandrew/peggleonline) (MIT), which uses them in the real game. In this bridge they have only run in the stand-in.
+- The addresses for balls and pictures come from [Peggle Nights Online](https://github.com/supermandrew/peggleonline) (MIT), which uses them in the real game. Build 4 used them in the real game. Setting her size is newer and has only run in the stand-in.
 - Not checked: Instant Replay, which may show an ordinary ball instead of her.
 - The guide she used to grant is gone. `ActivatePowerup` (0x46AA40) takes the board logic and power on the stack, not in `ecx` as Haggle's SDK says. A real-game log shows this, and the old call failed there.
 - Moonfall 0.4.1 only reacted to explicit power ids. The game sends 0 for a normal green peg, as Moonfall 0.6.0's live log shows, so that version most likely never triggered in play. The bridge handles 0.
@@ -69,7 +69,7 @@ Akari plays through Bjorn's tile, which every profile has. While she is selected
 
 - **Rules:** scripted games and a scripted website.
 - **Mechanics:** on Windows in CI, attached to a stand-in window with Peggle's memory layout. This covers attaching, messages, hooks, scores, several custom characters and wrong choices.
-- **Real Peggle Nights, test build 2:** attaching, selecting Akari, letting her go, and splitting the ball work, and a level ran to the end without a crash. Her picture during play, lobby rounds, scores and every Deluxe feature are unproven until the check below passes.
+- **Real Peggle Nights, test build 4:** attaching, selecting Akari, her picture, and the mini Akari ball work, as reported by the player. Her larger hitbox, the power label, lobby rounds, scores and every Deluxe feature are unproven until the check below passes.
 
 ## Real-game check
 
