@@ -112,11 +112,13 @@ namespace PinParty.Core
                 if (current != null) owned.Backup = SaveBackup(edition, target, current);
             }
             Directory.CreateDirectory(Path.GetDirectoryName(target));
-            string temp = target + ".pinparty-new";
+            string temp = target + "." + Guid.NewGuid().ToString("N") + ".pinparty-new";
             try
             {
-                File.Copy(source, temp, true);
+                File.Copy(source, temp, false);
                 if (Hashes.OfFile(temp) != file.Sha256) throw new IOException("The copied file did not match. Try again.");
+                if (current != null && (!File.Exists(target) || Hashes.OfFile(target) != current))
+                    throw new IOException("The existing map changed during installation. Check your files before repair.");
                 // Record first: if we stop between these steps, the next run still knows the file is ours.
                 if (isNew) { owned.Sha256 = file.Sha256; record.Files.Add(owned); Save(edition, record); }
                 if (current != null) File.Replace(temp, target, null); else File.Move(temp, target);

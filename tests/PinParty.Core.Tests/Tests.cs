@@ -224,6 +224,29 @@ public class ContentTests : TempFolder
     }
 
     [Fact]
+    public void SignedBundleContentsMoveTogetherAndPreserveUserFiles()
+    {
+        var bridge = new Component { Id = "bridge", Name = "Connection", Version = "1.0.0", Kind = "integration", Editions = new List<string> { "nights" },
+            Files = new List<ComponentFile> { new ComponentFile { Root = "app", Path = "Bridge.dll", Sha256 = Hash("one"), Size = 3 } } };
+        var akari = new Component { Id = "akari", Name = "Mini Akari", Version = "0.8.1", Kind = "character", Editions = new List<string> { "nights" }, Requires = new List<string> { "bridge" } };
+        Put(Pak + ".pinparty-new", "player data");
+        string before = Snapshot();
+        Put("app/Bridge.dll", "one");
+        var first = App("a", Map("a"), bridge, akari);
+        Assert.Equal("0.8.1", Apply(first).Components["akari"]);
+        akari.Version = "0.8.2";
+        bridge.Files[0].Sha256 = Hash("two");
+        var second = App("b", Map("b", "a"), bridge, akari);
+        Assert.False(second.Verify(Edition.Nights, At("game")).Components.ContainsKey("akari"));
+        Assert.Equal("a", File.ReadAllText(At(Pak)));
+        Put("app/Bridge.dll", "two");
+        Assert.Equal("0.8.2", Apply(second).Components["akari"]);
+        Assert.Equal("b", File.ReadAllText(At(Pak)));
+        Assert.Empty(second.Remove(Edition.Nights));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
     public void ComponentNeedsItsDependency()
     {
         var bridge = new Component { Id = "bridge", Name = "Bridge", Version = "1.0.0", Kind = "integration", Editions = new List<string> { "nights", "deluxe" },

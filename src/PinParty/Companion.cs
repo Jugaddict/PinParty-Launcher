@@ -24,6 +24,8 @@ namespace PinParty
     {
         public static readonly string AppFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         public static readonly string DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinParty");
+        public static bool Packaged => File.Exists(Path.Combine(AppFolder, "AppxManifest.xml"));
+        public bool Pending { get; private set; }
         static readonly string[] GameProcesses = { "Peggle", "PeggleNights", "popcapgame1" };
 
         public readonly Manifest Manifest = Manifest.Parse(File.ReadAllText(Path.Combine(AppFolder, "content.json")));
@@ -47,17 +49,23 @@ namespace PinParty
         }
 
         /// <summary>Detects games, then installs or repairs content. While a game is open it only looks.</summary>
-        public IReadOnlyList<GameState> Refresh()
+        public IReadOnlyList<GameState> Refresh(bool verifyOnly = false)
         {
             var libraries = Steam.Libraries(SteamFolders());
-            bool canWrite = !GameRunning();
+            Pending = !verifyOnly && GameRunning();
             var found = new List<GameState>();
             foreach (var edition in Edition.All)
             {
                 var state = new GameState { Edition = edition, Folder = ChosenFolder(edition) ?? Steam.FindGame(edition, libraries) };
                 if (state.Folder != null)
                 {
-                    try { state.Content = canWrite ? installer.Apply(edition, state.Folder) : installer.Verify(edition, state.Folder); }
+                    try
+                    {
+                        if (!verifyOnly && GameRunning()) Pending = true;
+                        state.Content = verifyOnly || Pending
+                            ? installer.Verify(edition, state.Folder)
+                            : installer.Apply(edition, state.Folder);
+                    }
                     catch (Exception e) when (Errors.IsFileProblem(e))
                     {
                         state.Content = new ContentReport();

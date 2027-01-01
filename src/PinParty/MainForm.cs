@@ -27,6 +27,7 @@ namespace PinParty
         readonly Label headline = new Label(), message = new Label(), lobby = new Label();
         readonly List<Button> actions = new List<Button>();
         bool busy;
+        readonly System.Windows.Forms.Timer deferred = new System.Windows.Forms.Timer { Interval = 5000 };
 
         public MainForm(Companion companion, string link)
         {
@@ -79,13 +80,19 @@ namespace PinParty
             match.StatusChanged += line => OnWindow(() => lobby.Text = line);
 
             Shown += async (s, e) => await Run(() => Start(link));
-            FormClosed += (s, e) => { closing.Cancel(); match.Dispose(); };
+            deferred.Tick += async (s, e) =>
+            {
+                if (busy || Companion.GameRunning()) return;
+                deferred.Stop();
+                await Run(() => Refresh("Checked installed characters and maps after Peggle closed."));
+            };
+            FormClosed += (s, e) => { deferred.Dispose(); closing.Cancel(); match.Dispose(); };
         }
 
         async Task Start(string link)
         {
             _ = Links.Listen(received => OnWindow(() => OnLink(received)), closing.Token);
-            await Refresh("");
+            await Refresh("", verifyOnly: link != null);
             if (link != null) OnLink(link);
             match.Start();
             await CheckVersion(false);
@@ -104,9 +111,11 @@ namespace PinParty
             catch (InvalidOperationException) { } // The window closed in the meantime.
         }
 
-        async Task Refresh(string done)
+        async Task Refresh(string done, bool verifyOnly = false)
         {
-            var games = await Task.Run(() => companion.Refresh());
+            var games = await Task.Run(() => companion.Refresh(verifyOnly));
+            if (IsDisposed || closing.IsCancellationRequested) return;
+            deferred.Enabled = companion.Pending;
             foreach (var game in games)
             {
                 string text = game.Edition.Title + "\n";
@@ -121,7 +130,8 @@ namespace PinParty
             }
             headline.Text = games.Any(g => g.Folder != null && !g.Ready) ? "Something needs attention"
                 : games.Any(g => g.Ready) ? "You're ready to play" : "No Peggle game found";
-            message.Text = Companion.GameRunning() ? "Peggle is open, so nothing was changed. Close it and choose Repair to finish." : done;
+            message.Text = companion.Pending ? "Updates paused. Leave PinParty open and close Peggle to finish automatically."
+                : verifyOnly ? "Connected in check-only mode. For missing files, close Peggle and choose Repair." : done;
         }
 
         async Task Choose(Edition edition)
@@ -134,9 +144,14 @@ namespace PinParty
             await Refresh("Folder saved.");
         }
 
-        /// <summary>Only tells the player. They download and unzip the new version themselves.</summary>
+        // App Installer checks the signed package on launch. ZIP users keep their manual update flow.
         async Task CheckVersion(bool manual)
         {
+            if (Companion.Packaged)
+            {
+                if (manual) message.Text = "Windows checks for PinParty, character and map updates on launch. Close Peggle and reopen PinParty to check now.";
+                return;
+            }
             string latest;
             try
             {
@@ -159,11 +174,11 @@ namespace PinParty
 
         async Task RemoveAll()
         {
-            if (MessageBox.Show(this, "Remove PinParty's maps from your games and disconnect lobby links? Your saves and other mods stay. Afterwards, delete the PinParty folder.",
+            if (MessageBox.Show(this, Companion.Packaged ? "Remove installed maps? Then uninstall PinParty in Windows Settings before opening it again." : "Remove PinParty's maps from your games and disconnect lobby links? Your saves and other mods stay. Afterwards, delete the PinParty folder.",
                 "PinParty", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             var left = await Task.Run(() => companion.RemoveAll());
-            LobbyLinks.Remove();
-            MessageBox.Show(this, left.Count == 0 ? "Done. You can delete the PinParty folder now." : "Done, except:\n" + string.Join("\n", left), "PinParty");
+            if (!Companion.Packaged) LobbyLinks.Remove();
+            MessageBox.Show(this, left.Count == 0 ? (Companion.Packaged ? "Now uninstall PinParty in Windows Settings." : "Done. You can delete the PinParty folder now.") : "Done, except:\n" + string.Join("\n", left), "PinParty");
             Close();
         }
 
