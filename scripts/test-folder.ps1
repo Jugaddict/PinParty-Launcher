@@ -86,7 +86,23 @@ Remove-Item $map
 Report | Out-Null
 Check 'does not write while the game is open' (-not (Test-Path $map))
 Check 'removal refuses while the game is open' ((Remove-Content) -ne 0)
-$game.Kill(); $game.WaitForExit()
+# Exercise the UI path as well as the read-only command-line check.
+$pendingApp = Start-Process $exe -PassThru
+try {
+    if (!$pendingApp.WaitForInputIdle(15000)) { throw 'No app window during deferred repair' }
+    Start-Sleep -Seconds 3
+    Check 'desktop leaves missing map alone while the game is running' (-not (Test-Path $map))
+    $game.Kill()
+    $game.WaitForExit()
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    while (!(Test-Path $map) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 500 }
+    Check 'desktop repaired after the game closed without a click' ((Test-Path $map) -and ((Get-FileHash $map).Hash -eq (Get-FileHash "$root\components\moonfall-shrine\files\Moonfall.pak").Hash))
+} finally {
+    if (!$pendingApp.HasExited) {
+        $pendingApp.CloseMainWindow() | Out-Null
+        Check 'deferred app closed' ($pendingApp.WaitForExit(15000))
+    }
+}
 Report | Out-Null
 
 Check 'removes its maps and lobby link' (((Remove-Content) -eq 0) -and -not (Test-Path $map) -and -not (Test-Path $scheme))

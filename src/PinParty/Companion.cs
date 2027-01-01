@@ -24,13 +24,14 @@ namespace PinParty
     {
         public static readonly string AppFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         public static readonly string DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinParty");
+        public bool Pending { get; private set; }
         static readonly string[] GameProcesses = { "Peggle", "PeggleNights", "popcapgame1" };
 
         public readonly Manifest Manifest = Manifest.Parse(File.ReadAllText(Path.Combine(AppFolder, "content.json")));
-        readonly ContentInstaller installer;
+        ContentInstaller installer;
         volatile List<GameState> games = new List<GameState>();
 
-        public Companion() { installer = new ContentInstaller(Manifest, AppFolder, DataFolder); }
+        public Companion() { installer = new ContentInstaller(Updates.Load(Manifest, DataFolder), AppFolder, DataFolder); }
 
         // What the lobby is told. Read from the match thread, so it only looks at the last finished check.
         GameState State(string edition) => games.FirstOrDefault(g => g.Edition.Id == edition);
@@ -47,17 +48,24 @@ namespace PinParty
         }
 
         /// <summary>Detects games, then installs or repairs content. While a game is open it only looks.</summary>
-        public IReadOnlyList<GameState> Refresh()
+        public IReadOnlyList<GameState> Refresh(bool verifyOnly = false)
         {
+            installer = new ContentInstaller(Updates.Load(Manifest, DataFolder), AppFolder, DataFolder);
             var libraries = Steam.Libraries(SteamFolders());
-            bool canWrite = !GameRunning();
+            Pending = !verifyOnly && GameRunning();
             var found = new List<GameState>();
             foreach (var edition in Edition.All)
             {
                 var state = new GameState { Edition = edition, Folder = ChosenFolder(edition) ?? Steam.FindGame(edition, libraries) };
                 if (state.Folder != null)
                 {
-                    try { state.Content = canWrite ? installer.Apply(edition, state.Folder) : installer.Verify(edition, state.Folder); }
+                    try
+                    {
+                        if (!verifyOnly && GameRunning()) Pending = true;
+                        state.Content = verifyOnly || Pending
+                            ? installer.Verify(edition, state.Folder)
+                            : installer.Apply(edition, state.Folder);
+                    }
                     catch (Exception e) when (Errors.IsFileProblem(e))
                     {
                         state.Content = new ContentReport();

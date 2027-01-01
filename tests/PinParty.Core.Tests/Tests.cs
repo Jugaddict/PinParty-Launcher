@@ -157,6 +157,28 @@ public class ContentTests : TempFolder
     }
 
     [Fact]
+    public void DamagedBackupDoesNotDestroyInstalledMap()
+    {
+        Put(Pak, "v0");
+        var app = App("v1", Map("v1", "v0"));
+        Assert.True(Apply(app).Ready);
+        Put("data/backups/nights/" + Hash("v0") + ".bak", "changed");
+        Assert.Single(app.Remove(Edition.Nights));
+        Assert.Equal("v1", File.ReadAllText(At(Pak)));
+    }
+
+    [Fact]
+    public void RejectNonMapRemoval()
+    {
+        var app = App("v1", Map("v1"));
+        Apply(app);
+        const string path = "data/nights.installed.json";
+        Put(path, File.ReadAllText(At(path)).Replace("Moonfall.pak","Moonfall.dll"));
+        Assert.Throws<InvalidDataException>(() => app.Remove(Edition.Nights));
+        Assert.True(File.Exists(At(Pak)));
+    }
+
+    [Fact]
     public void KnownOlderFileIsReplacedThenRestored()
     {
         Put(Pak, "v0");
@@ -221,6 +243,29 @@ public class ContentTests : TempFolder
         Assert.True(app.Apply(Edition.Nights, At("moved")).Ready);
         Assert.False(File.Exists(At(Pak)));
         Assert.True(File.Exists(At("moved/levelpacks/Moonfall.pak")));
+    }
+
+    [Fact]
+    public void SignedBundleContentsMoveTogetherAndPreserveUserFiles()
+    {
+        var bridge = new Component { Id = "bridge", Name = "Connection", Version = "1.0.0", Kind = "integration", Editions = new List<string> { "nights" },
+            Files = new List<ComponentFile> { new ComponentFile { Root = "app", Path = "Bridge.dll", Sha256 = Hash("one"), Size = 3 } } };
+        var akari = new Component { Id = "akari", Name = "Mini Akari", Version = "0.8.1", Kind = "character", Editions = new List<string> { "nights" }, Requires = new List<string> { "bridge" } };
+        Put(Pak + ".pinparty-new", "player data");
+        string before = Snapshot();
+        Put("app/Bridge.dll", "one");
+        var first = App("a", Map("a"), bridge, akari);
+        Assert.Equal("0.8.1", Apply(first).Components["akari"]);
+        akari.Version = "0.8.2";
+        bridge.Files[0].Sha256 = Hash("two");
+        var second = App("b", Map("b", "a"), bridge, akari);
+        Assert.False(second.Verify(Edition.Nights, At("game")).Components.ContainsKey("akari"));
+        Assert.Equal("a", File.ReadAllText(At(Pak)));
+        Put("app/Bridge.dll", "two");
+        Assert.Equal("0.8.2", Apply(second).Components["akari"]);
+        Assert.Equal("b", File.ReadAllText(At(Pak)));
+        Assert.Empty(second.Remove(Edition.Nights));
+        Assert.Equal(before, Snapshot());
     }
 
     [Fact]

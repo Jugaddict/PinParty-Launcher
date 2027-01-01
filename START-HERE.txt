@@ -10,5 +10,10 @@ PINPARTY
 PinParty is unsigned, so Windows may warn about an unknown publisher. If your
 antivirus names a threat, stop, leave the file quarantined and report the name.
 
+Open PinParty directly to check for map updates automatically. Keep it
+open and close Peggle to finish installing them. New character and app
+notices appear at the bottom. Choose View releases for the portable ZIP.
+
 New version: close Peggle and PinParty, then unzip it over this folder.
 Remove it: choose "Remove from PC" in PinParty, then delete this folder.
+
