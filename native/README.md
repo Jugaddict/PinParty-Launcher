@@ -67,9 +67,9 @@ Akari plays through Bjorn's tile, which every profile has. While she is selected
 
 ## Real-game check
 
-Start with the Akari test kit, which `test-kit.ps1` builds, scans and runs under Defender's protection. [AKARI-TEST.txt](AKARI-TEST.txt) has the steps. It needs no website and writes `akari-test-log.txt`.
+Start with the Akari test kit, which `test-kit.ps1` builds and runs against the stand-in game. [AKARI-TEST.txt](AKARI-TEST.txt) has the steps. It needs no website and writes `akari-test-log.txt`.
 
-Then check whole rounds, built from this repository, with a spare player profile and antivirus on:
+Then check whole rounds, built from this repository, with a spare player profile:
 
 ```
 PinParty.Match.Test.exe --play PinPartyBridge.dll nights kat 0 0

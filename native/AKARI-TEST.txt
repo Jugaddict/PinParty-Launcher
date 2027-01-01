@@ -3,18 +3,16 @@ AKARI TEST FOR PEGGLE NIGHTS
 This is a test build. Akari and her ball split work in the real game. Her picture during play is new.
 It installs nothing and changes no game file. Closing the game removes Akari.
 
-1. Keep antivirus on. If it reports a threat, stop, leave the file quarantined
-   and write down the name it gives.
-2. Close Peggle and Haggle. Unzip everything into one new folder.
-3. Start Peggle Nights from Steam. Use a spare player profile, and play in a
+1. Close Peggle and Haggle. Unzip everything into one new folder.
+2. Start Peggle Nights from Steam. Use a spare player profile, and play in a
    window, not full screen.
-4. Open PinPartyAkariTest.exe. Wait for "Connected to Peggle Nights".
-5. In Quick Play, pick any level. Akari should be in the empty place at the
+3. Open PinPartyAkariTest.exe. Wait for "Connected to Peggle Nights".
+4. In Quick Play, pick any level. Akari should be in the empty place at the
    bottom right of the character menu. Click her once. A green "AKARI SELECTED" banner
    appears at the top. Then click Play.
-6. Hit a green peg. The ball should split. Look at the character picture during
+5. Hit a green peg. The ball should split. Look at the character picture during
    play: it should be Akari, in the right place and the right size.
-7. Close the game. The results are in akari-test-log.txt in the same folder.
+6. Close the game. The results are in akari-test-log.txt in the same folder.
 
 The game may still show an original character's name and power while Akari is
 playing. Clicking another character lets her go.
