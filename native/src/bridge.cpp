@@ -57,7 +57,7 @@ void* originalPower=nullptr;
 MiniAkari mini;
 const Character* playing=nullptr; // the custom character whose ability is on
 constexpr int MAX_BALLS=32;
-void* before[MAX_BALLS];int beforeCount=0; // the balls in play before hers was made
+void* ballsBefore[MAX_BALLS];int beforeCount=0; // the balls in play before hers was made
 void* boardOf(const void* logic){
  if(!readable((void*)layout->app,4))return nullptr;
  Bytes a=*(Bytes*)layout->app;
@@ -72,7 +72,7 @@ extern "C" void __cdecl pinpartyGreen(uint32_t* f){
  beforeCount=-1;
  __try{
   void* board=boardOf(mini.owner);
-  if(board)beforeCount=balls::list(board,before,MAX_BALLS);
+  if(board)beforeCount=balls::list(board,ballsBefore,MAX_BALLS);
  }__except(EXCEPTION_EXECUTE_HANDLER){}
 }
 // Multiball has just put its ball beside the first one. Move it to the top.
@@ -82,7 +82,7 @@ bool dropMini(){
  int count=board?balls::list(board,now,MAX_BALLS):0;
  for(int i=0;i<count;i++){
   bool known=false;
-  for(int j=0;j<beforeCount;j++)known|=now[i]==before[j];
+  for(int j=0;j<beforeCount;j++)known|=now[i]==ballsBefore[j];
   if(known||!balls::isBall(now[i]))continue;
   auto d=mini.drop();
   balls::teleport(now[i],d.x,d.y);
