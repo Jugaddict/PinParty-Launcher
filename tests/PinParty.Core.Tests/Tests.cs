@@ -157,6 +157,28 @@ public class ContentTests : TempFolder
     }
 
     [Fact]
+    public void DamagedBackupDoesNotDestroyInstalledMap()
+    {
+        Put(Pak, "v0");
+        var app = App("v1", Map("v1", "v0"));
+        Assert.True(Apply(app).Ready);
+        Put("data/backups/nights/" + Hash("v0") + ".bak", "changed");
+        Assert.Single(app.Remove(Edition.Nights));
+        Assert.Equal("v1", File.ReadAllText(At(Pak)));
+    }
+
+    [Fact]
+    public void RejectNonMapRemoval()
+    {
+        var app = App("v1", Map("v1"));
+        Apply(app);
+        const string path = "data/nights.installed.json";
+        Put(path, File.ReadAllText(At(path)).Replace("Moonfall.pak","Moonfall.dll"));
+        Assert.Throws<InvalidDataException>(() => app.Remove(Edition.Nights));
+        Assert.True(File.Exists(At(Pak)));
+    }
+
+    [Fact]
     public void KnownOlderFileIsReplacedThenRestored()
     {
         Put(Pak, "v0");

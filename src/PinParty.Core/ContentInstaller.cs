@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
+using System.Text.RegularExpressions;
 
 namespace PinParty.Core
 {
@@ -134,6 +135,8 @@ namespace PinParty.Core
         {
             string target = Target(record.Folder, file.Path);
             string backup = file.Backup == null ? null : Path.Combine(BackupFolder(edition), Path.GetFileName(file.Backup));
+            if (backup != null && (!File.Exists(backup) || Hashes.OfFile(backup) + ".bak" != file.Backup))
+                throw new IOException("Original map backup missing or changed. No files removed.");
             if (File.Exists(target))
             {
                 string current = Hashes.OfFile(target);
@@ -216,7 +219,10 @@ namespace PinParty.Core
             string path = RecordPath(edition);
             if (!File.Exists(path)) return null;
             var record = Json.Read<FolderRecord>(File.ReadAllText(path));
-            if (record.Folder == null || record.Files == null || record.Files.Any(f => f?.Path == null)) throw new InvalidDataException("The file is damaged.");
+            if (record.Folder == null || record.Files == null || record.Files.Any(f =>
+                !Regex.IsMatch(f?.Path ?? "", @"^levelpacks/[A-Za-z0-9][A-Za-z0-9 _-]*\.pak\z") ||
+                !Hashes.IsValid(f.Sha256) ||
+                (f.Backup != null && !Regex.IsMatch(f.Backup, @"^[a-f0-9]{64}\.bak\z")))) throw new InvalidDataException("The file is damaged.");
             return record;
         }
 

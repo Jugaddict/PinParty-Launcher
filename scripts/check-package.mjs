@@ -26,3 +26,16 @@ assert.ok(ids.get('akari').requires.includes('bridge'))
 assert.ok(ids.get('bridge').files.some(f=>f.path==='PinPartyBridge.dll'&&f.root==='app'))
 assert.ok(ids.get('moonfall-shrine').files.some(f=>f.path==='levelpacks/Moonfall.pak'&&f.root==='game'))
 console.log('Package verified across both editions:',[...ids.keys()].join(', '))
+import { readdirSync } from 'node:fs'
+import { relative, sep } from 'node:path'
+const expected=new Set(['content.json','NOTICES.txt','START-HERE.txt','PinParty.exe','PinParty.exe.config','PinParty.Core.dll','PinParty.Match.dll','PinPartyBridge.dll'])
+for(const c of ids.values()) for(const f of c.files) if(f.root==='game'){
+ for(const edition of c.editions) expected.add('content/'+edition+'/'+basename(f.path))
+}
+for(const item of readdirSync(root,{recursive:true,withFileTypes:true})){
+ if(item.isDirectory()) continue
+ const path=relative(root,join(item.parentPath,item.name)).split(sep).join('/')
+ assert.ok(item.isFile() && expected.delete(path),'Unexpected file in ZIP: '+path)
+}
+assert.deepEqual([...expected],[])
+console.log('Portable ZIP contains only expected files')
