@@ -1,23 +1,59 @@
-# PinParty Launcher
+# PinParty for Windows
 
-## Desktop shortcut setup
+PinParty connects your own Steam copies of Peggle Deluxe and Peggle Nights to the [PinParty lobby](https://pinparty-game-night.meshedhamster128.chatgpt.site/). It finds your games, adds PinParty's original maps and characters, and keeps them up to date.
 
-Download the source ZIP from the [latest stable release](https://github.com/Jugaddict/PinParty-Launcher/releases/latest) and extract it into a fresh folder under local app data. Create a desktop shortcut named PinParty Mod Installer to the extracted Mod Installer.html in Edge or Chrome. No build, shell script, administrator access or executable is required. Leave launching the shortcut to the player.
+> **The first Windows release has not been published yet.** Until it appears under [Releases](https://github.com/Jugaddict/PinParty-Launcher/releases/latest), there is no PinParty installer to download. If you still have an older `PinPartySetup.exe`, do not run it. See [Security](SECURITY.md).
 
-Close Nights and click Update maps & check Akari, then choose the Peggle Nights folder. The local installer includes the approved Moonfall Shrine data and reads the latest stable catalog when run. It verifies hashes before installing map data and checks existing Akari files. A new installer version requires refreshing the downloaded folder and shortcut. It cannot install or update Haggle, Akari or a native bridge. Verify custom files again in the lobby. Steam launch does not select a board or load Akari.
+## Set up PinParty
 
-For maintainers, run `node build-local.mjs` after editing docs and `node build-local.mjs --check` before promotion. The standalone HTML embeds local app logic and fetches data only.
+You need Windows 10 (version 1903 or later) or Windows 11, and Peggle Deluxe, Peggle Nights or both installed through Steam.
 
-## Optional hosted app
+1. Open the [latest release](https://github.com/Jugaddict/PinParty-Launcher/releases/latest) and download the file named `PinPartySetup` followed by the version.
+2. Close Peggle, then run the file. It installs for your Windows account only and does not ask for administrator rights.
+3. PinParty opens and checks each game separately. When it says **You're ready to play**, choose **Open PinParty** to go to the lobby.
 
-[Open and install in Chrome or Edge](https://jugaddict.github.io/PinParty-Launcher/)
+You only do this once. PinParty checks for a new approved version each time it opens, and updates itself when no game is running.
 
-Online Windows web app for Peggle Nights. Use Install launcher or the browser's install menu, then open it from Start. Close Nights and select the folder containing PeggleNights.exe. The app requests folder access each time you check maps. It only writes catalogued .pak files in levelpacks. Unknown versions are preserved. Local files are never uploaded.
+### Set up with an AI assistant
 
-The app checks for an existing Moonfall mod, Haggle and cache. This cannot verify gameplay. It does not install programs or mods, launch the game, or capture scores. Open the lobby, verify the map there and choose the board in Quick Play. If folder access is blocked, copy a missing pack from docs/packs to levelpacks. Preserve unfamiliar files. Uninstall through the browser’s app settings. Maps remain installed.
+If you use a desktop AI assistant that can work on your PC, paste this:
 
-## Releases
+```text
+Help me set up PinParty on this Windows PC.
+1. Open https://github.com/Jugaddict/PinParty-Launcher/releases/latest and find the PinPartySetup .exe and SHA256SUMS.txt. If there is no PinPartySetup file, stop and tell me it is not released yet. Do not get it from anywhere else.
+2. Download both, and check that the .exe's SHA-256 matches SHA256SUMS.txt. If it does not match, delete it and stop.
+3. If Microsoft Defender or SmartScreen shows a warning, stop and tell me exactly what it says. Do not turn off protection, add an exclusion or bypass the warning.
+4. Ask me to close Peggle, then run the installer.
+5. When PinParty opens, tell me what it says about Peggle Deluxe and Peggle Nights.
+```
 
-GitHub Pages serves docs from the stable branch. Develop on main. Run node test.mjs and node --check docs/app.mjs using Node 24. Review changes before fast-forwarding stable and tagging the reviewed commit. Bump both docs/version.json and docs/app.mjs for each release. Keep the map catalog synchronized with the lobby and verify hashes against approved data before promotion.
+## Troubleshooting
 
-Installed clients load online on startup and check version.json every ten minutes while open. Map writes require a folder selection. No offline cache or remote code downloads from release attachments. To revert, publish the previous source with a new version.
+| What you see | What to do |
+|---|---|
+| A Microsoft Defender detection | Leave the file quarantined and do not add an exclusion. [Report it](https://github.com/Jugaddict/PinParty-Launcher/issues) with the detection name and PinParty version. |
+| "Windows protected your PC" | Windows shows this for programs it has not seen often. Check the file against `SHA256SUMS.txt` in the release. If you are unsure, don't run it. |
+| A game is not found | Install it in Steam and choose **Repair**. If it is installed somewhere unusual, choose **Choose folder** and pick the folder that contains `Peggle.exe` or `PeggleNights.exe`. |
+| "A different file with this name is already there" | PinParty never overwrites files it doesn't recognise. Move that file out of the game's `levelpacks` folder, then choose **Repair**. |
+| Files are missing or changed | Close Peggle and choose **Repair**. |
+| An update causes trouble | Choose **Previous version**. PinParty won't reinstall the newer one by itself. |
+| The lobby says you need an update | Close Peggle, open PinParty and choose **Check for updates**. |
+
+## Uninstall
+
+Use **Settings > Apps > Installed apps > PinParty**. This removes PinParty's maps from your games and puts back any file it replaced. Your saves, other mods and other maps are not touched. A PinParty file you edited yourself is left where it is.
+
+## What PinParty changes on your PC
+
+- Its own folder, `%LocalAppData%\Programs\PinParty`, and its records in `%LocalAppData%\PinParty`.
+- A Start menu shortcut, a desktop shortcut if you want one, and the `pinparty:` link type.
+- While a lobby round is running, it connects to the Peggle window that Steam opened, to pick your character and read your score. It does not change the game's program files or start the game without Steam.
+- Map files (`.pak`) in the `levelpacks` folder of your games. It cannot write anywhere else in a game folder.
+
+## For maintainers
+
+- [Add a character or map](guides/adding-content.md)
+- [Publish a release](guides/releasing.md)
+- [Security review and code signing](SECURITY.md)
+
+The older browser-based map installer in `docs/` and `Mod Installer.html` still works for adding Moonfall Shrine to Nights. It is served from the `stable` branch.

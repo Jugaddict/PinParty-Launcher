@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+
+namespace PinParty.Match {
+    public interface IGameLink : IDisposable {
+        bool Alive { get; }
+        void Begin(RoundAssignment round);
+        void Stop();
+        RoundStatus Read();
+    }
+    /// <summary>Starts and finds games. Replaced by a fake in the tests.</summary>
+    public interface IGameHost {
+        void Launch(string edition);
+        IGameLink TryAttach(string edition);
+    }
+
+    public sealed class SteamGames : IGameHost {
+        readonly string dll;
+        public SteamGames(string bridgeDll) { dll = Path.GetFullPath(bridgeDll); }
+        public void Launch(string edition) {
+            // Steam checks ownership and starts the game exactly as its Play button does.
+            Process.Start(new ProcessStartInfo("steam://rungameid/" + (edition == "nights" ? "3540" : "3480")) { UseShellExecute = true });
+        }
+        public IGameLink TryAttach(string edition) {
+            foreach (var window in GameWindow.Find()) {
+                var link = BridgeLink.Attach(dll, window, edition);
+                if (link != null) return link;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Takes one round from "everyone is ready" to a final score.</summary>
+    public sealed class RoundRunner : IDisposable {
+        static readonly HashSet<string> NightsOnly = new HashSet<string> { "marina", "akari" };
+        static readonly HashSet<string> CustomCharacters = new HashSet<string> { "akari" };
+        const int LaunchLimit = 180;
+
+        readonly IGameHost games;
+        readonly IInstallState installed;
+        readonly Func<DateTime> clock;
+        IGameLink link;
+        string linkGame;
+        DateTime since;
+        bool launched, begun;
+
+        public RoundAssignment Round { get; private set; }
+        public RoundStatus Status { get; private set; }
+        /// <summary>Statuses the website has not acknowledged yet, oldest first.</summary>
+        readonly Queue<KeyValuePair<int, RoundStatus>> unsent = new Queue<KeyValuePair<int, RoundStatus>>();
+        int sequence;
+
+        public RoundRunner(IGameHost games, IInstallState installed, Func<DateTime> clock = null) {
+            this.games = games; this.installed = installed; this.clock = clock ?? (() => DateTime.UtcNow);
+            Status = new RoundStatus();
+        }
+
+        /// <summary>Applies the website's current round. Null stops whatever is running.</summary>
+        public void Assign(RoundAssignment next) {
+            if (next?.Id == Round?.Id) return;
+            if (link != null && begun) link.Stop();
+            Round = next; Status = new RoundStatus(); sequence = 0; unsent.Clear();
+            launched = begun = false; since = clock();
+            if (next == null) return;
+            Queue(Status);
+            string problem = Check(next);
+            if (problem != null) Set(Status.With("failed", problem));
+        }
+
+        string Check(RoundAssignment r) {
+            if (r.Game != "nights" && r.Game != "deluxe") return "game-missing";
+            if (installed.GameFolder(r.Game) == null) return "game-missing";
+            if (r.Game != "nights" && NightsOnly.Contains(r.Character)) return "character-unavailable";
+            var have = installed.Components(r.Game);
+            if (CustomCharacters.Contains(r.Character) && !have.ContainsKey(r.Character)) return "character-missing";
+            if (r.Stage < 0 && !have.ContainsKey(r.MapId)) return "map-missing";
+            return null;
+        }
+
+        void Set(RoundStatus next) {
+            if (next.Equals(Status)) return;
+            // The website opens scoring on a zero. The bridge saw one before it
+            // reported "playing", even if the first shot has already landed.
+            if (next.Phase == "playing" && Status.Phase != "playing" && next.Score > 0) {
+                var fresh = next.With("playing"); fresh.Score = 0; Queue(fresh);
+            }
+            Status = next; Queue(next);
+        }
+        void Queue(RoundStatus s) { unsent.Enqueue(new KeyValuePair<int, RoundStatus>(++sequence, s)); }
+
+        public int Unsent { get { return unsent.Count; } }
+        /// <summary>The next status to send. Scores that a newer one replaces are skipped.</summary>
+        public KeyValuePair<int, RoundStatus>? Peek() {
+            while (unsent.Count > 1) {
+                var waiting = unsent.ToArray();
+                if (waiting[0].Value.Phase != "playing" || waiting[1].Value.Phase != "playing" || waiting[0].Value.Score == 0) break;
+                unsent.Dequeue();
+            }
+            return unsent.Count == 0 ? (KeyValuePair<int, RoundStatus>?)null : unsent.Peek();
+        }
+        public void Acknowledge(int seq) { if (unsent.Count > 0 && unsent.Peek().Key == seq) unsent.Dequeue(); }
+
+        /// <summary>Call a few times a second.</summary>
+        public void Tick() {
+            if (link != null && !link.Alive) {
+                link.Dispose(); link = null;
+                if (begun && Round != null && Status.Phase != "failed" && !Status.Final) { Set(Status.With("failed", "closed")); return; }
+            }
+            if (link != null && Round == null) link.Read(); // keeps the bridge informed that PinParty is open
+            if (link == null && Round == null) AttachQuietly();
+            if (Round == null || Status.Final || Status.Phase == "failed") return;
+            if (link != null && linkGame != Round.Game) { link.Dispose(); link = null; }
+            if (link == null) {
+                try { link = games.TryAttach(Round.Game); }
+                catch (Win32Exception) { Set(Status.With("failed", "attach-denied")); return; }
+                if (link == null) {
+                    if (!launched) {
+                        launched = true;
+                        try { games.Launch(Round.Game); }
+                        catch (Win32Exception) { Set(Status.With("failed", "steam-missing")); return; }
+                        Set(Status.With("launching"));
+                    } else if ((clock() - since).TotalSeconds > LaunchLimit) Set(Status.With("failed", "timeout"));
+                    return;
+                }
+                linkGame = Round.Game;
+                Set(Status.With("attaching"));
+            }
+            if (!begun) { begun = true; link.Begin(Round); return; }
+            var seen = link.Read();
+            if (seen != null) Set(seen);
+        }
+
+        DateTime nextLook;
+        /// <summary>With no round running, a game the player opened still gets Akari's button.</summary>
+        void AttachQuietly() {
+            if (clock() < nextLook) return;
+            nextLook = clock().AddSeconds(5);
+            if (installed.GameFolder("nights") == null || !installed.Components("nights").ContainsKey("akari")) return;
+            try { link = games.TryAttach("nights"); linkGame = "nights"; }
+            catch (Win32Exception) { } // only worth reporting when a round needs the game
+        }
+
+        public void Dispose() { if (link != null) { if (begun) link.Stop(); link.Dispose(); link = null; } }
+    }
+}

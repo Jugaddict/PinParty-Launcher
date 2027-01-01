@@ -1,0 +1,24 @@
+name: Bridge
+on:
+  push:
+    paths: ['native/**','src/PinParty.Match*/**','src/PinParty.AkariTest/**','scripts/**','.github/workflows/bridge.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: recursive}
+      - name: Build bridge and stand-in game (x86)
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x86 || exit /b 1
+          call native\build.cmd || exit /b 1
+          cl /nologo /EHsc /std:c++20 /MD native\test\fake_game.cpp user32.lib /Fo:native\out\ /Fe:native\out\PeggleNights.exe /link /BASE:0x400000 /FIXED /DYNAMICBASE:NO /SECTION:.peggle,RWE /SUBSYSTEM:CONSOLE || exit /b 1
+          dumpbin /exports native\out\PinPartyBridge.dll | findstr PinPartyHook || exit /b 1
+      - name: Scan, then test with Microsoft Defender's protection on
+        timeout-minutes: 10
+        run: native/test-kit.ps1

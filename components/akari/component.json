@@ -1,0 +1,10 @@
+{
+  "id": "akari",
+  "name": "Akari",
+  "version": "0.7.0",
+  "kind": "character",
+  "editions": ["nights"],
+  "requires": ["bridge"],
+  "description": "Lunar Echo: green pegs split your shot and give you a guide on the next turn.",
+  "files": []
+}
