@@ -9,22 +9,24 @@ using System.Web.Script.Serialization;
 namespace PinParty.Match {
     /// <summary>Keeps one player's PC in step with their PinParty lobby.</summary>
     public sealed class MatchHost : IDisposable {
-        public const string Site = "https://pinparty-game-night.meshedhamster128.chatgpt.site";
+        /// <summary>The only websites PinParty talks to, newest first. Each one is an exact origin.</summary>
+        public static readonly string[] Sites = { "https://pinparty-game-night.meshedhamster128.chatgpt.site" };
         readonly IInstallState installed;
         readonly RoundRunner runner;
-        readonly Func<string, string> post; // request JSON to reply JSON
+        readonly Func<string, string, string> post; // site and request JSON to reply JSON
+        readonly string[] sites;
         readonly object gate = new object();
         Thread worker;
         volatile bool stopping;
-        string code, token;
+        string code, codeSite, token, site; // the site that opened the link is the one that is used
 
         /// <summary>Raised on a background thread with one short line for the player.</summary>
         public event Action<string> StatusChanged;
         string shown;
 
         public MatchHost(IInstallState installed, string bridgeDll) : this(installed, new SteamGames(bridgeDll), Post) { }
-        public MatchHost(IInstallState installed, IGameHost games, Func<string, string> post) {
-            this.installed = installed; this.post = post;
+        public MatchHost(IInstallState installed, IGameHost games, Func<string, string, string> post, string[] sites = null) {
+            this.installed = installed; this.post = post; this.sites = sites ?? Sites;
             runner = new RoundRunner(games, installed);
         }
 
@@ -39,8 +41,8 @@ namespace PinParty.Match {
                 if (pair[0] == "origin") origin = Uri.UnescapeDataString(pair[1]);
                 if (pair[0] == "code") value = Uri.UnescapeDataString(pair[1]);
             }
-            if (origin != Site || string.IsNullOrEmpty(value) || value.Length > 128) return false;
-            lock (gate) { code = value; }
+            if (Array.IndexOf(sites, origin) < 0 || string.IsNullOrEmpty(value) || value.Length > 128) return false;
+            lock (gate) { code = value; codeSite = origin; }
             return true;
         }
 
@@ -72,10 +74,11 @@ namespace PinParty.Match {
 
         /// <summary>One conversation with the website. Returns false when it should slow down.</summary>
         public bool Exchange() {
-            string pairing;
-            lock (gate) { pairing = code; code = null; }
+            string pairing, from;
+            lock (gate) { pairing = code; from = codeSite; code = null; }
             try {
                 if (pairing != null) {
+                    token = null; site = from; // a token must never reach another site
                     var request = Message("pair");
                     request["code"] = pairing;
                     token = Text(Call(request), "token");
@@ -97,7 +100,7 @@ namespace PinParty.Match {
                     Show("This connection has expired. Choose Connect in your lobby again.");
                 } else if (code == 426) Show("Update PinParty to keep playing.");
                 else {
-                    if (pairing != null && token == null) lock (gate) { if (this.code == null) this.code = pairing; }
+                    if (pairing != null && token == null) lock (gate) { if (this.code == null) { this.code = pairing; codeSite = from; } }
                     Show("PinParty can't reach the website. Retrying.");
                 }
                 return false;
@@ -175,13 +178,13 @@ namespace PinParty.Match {
         }
         Dictionary<string, object> Call(object body) {
             var json = new JavaScriptSerializer { MaxJsonLength = 65536 };
-            var reply = json.DeserializeObject(post(json.Serialize(body))) as Dictionary<string, object>;
+            var reply = json.DeserializeObject(post(site, json.Serialize(body))) as Dictionary<string, object>;
             if (reply == null) throw new FormatException("reply");
             return reply;
         }
-        static string Post(string body) {
+        static string Post(string site, string body) {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            var request = (HttpWebRequest)WebRequest.Create(Site + "/api/companion");
+            var request = (HttpWebRequest)WebRequest.Create(site + "/api/companion");
             request.Method = "POST"; request.ContentType = "application/json"; request.UserAgent = "PinParty";
             request.Timeout = request.ReadWriteTimeout = 6000; request.AllowAutoRedirect = false;
             var bytes = Encoding.UTF8.GetBytes(body);

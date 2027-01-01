@@ -15,7 +15,7 @@ namespace PinParty
 {
     sealed class MainForm : Form
     {
-        const string Website = "https://pinparty-game-night.meshedhamster128.chatgpt.site/";
+        static readonly string Website = MatchHost.Sites[0] + "/";
         static readonly Color Back = Color.FromArgb(28, 20, 61), Card = Color.FromArgb(44, 34, 88), Gold = Color.FromArgb(255, 205, 86);
 
         readonly Companion companion;

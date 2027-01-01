@@ -97,14 +97,14 @@ class Program {
     }
 
     static void Website() {
-        var sent = new List<string>(); string reply = "{}"; bool down = false;
+        var sent = new List<string>(); var at = new List<string>(); string reply = "{}"; bool down = false;
         var games = new Games { link = new Link() };
-        var host = new MatchHost(new Pc(), games, body => { sent.Add(body); if (down) throw new WebException("down"); return body.Contains("\"pair\"") ? "{\"token\":\"t1\"}" : reply; });
+        var host = new MatchHost(new Pc(), games, (site, body) => { sent.Add(body); at.Add(site); if (down) throw new WebException("down"); return body.Contains("\"pair\"") ? "{\"token\":\"t1\"}" : reply; }, new[] { MatchHost.Sites[0], "https://new.example" });
         var lines = new List<string>(); host.StatusChanged += lines.Add;
         Check(!host.OpenLink("pinparty://pair?origin=https%3A%2F%2Fevil.example&code=x"), "other sites are refused");
         Check(!host.OpenLink("https://pair/?code=x"), "other schemes are refused");
         host.Exchange(); Check(sent.Count == 0, "silent until paired");
-        string good = "pinparty://pair?origin=" + Uri.EscapeDataString(MatchHost.Site) + "&code=abc";
+        string good = "pinparty://pair?origin=" + Uri.EscapeDataString(MatchHost.Sites[0]) + "&code=abc";
         Check(host.OpenLink(good), "pairs");
         down = true; Check(!host.Exchange(), "website down"); down = false; sent.Clear();
         reply = "{\"v\":1,\"round\":{\"id\":\"r1\",\"game\":\"nights\",\"map\":{\"id\":\"moonfall-shrine\"},\"character\":\"akari\"}}";
@@ -114,6 +114,10 @@ class Program {
         host.Exchange(); Check(sent[2].Contains("\"round\":\"r1\"") && sent[2].Contains("\"seq\":1") && sent[2].Contains("\"character\":null"), "reports the round");
         reply = "{\"v\":1,\"round\":{\"id\":5}}"; Check(!host.Exchange(), "malformed reply");
         reply = "[]"; Check(!host.Exchange(), "wrong reply type");
+        Check(at.TrueForAll(x => x == MatchHost.Sites[0]), "stays with the site that opened the link"); at.Clear(); sent.Clear(); reply = "{}";
+        Check(!host.OpenLink("pinparty://pair?origin=https%3A%2F%2Fnew.example.evil.example&code=x"), "near matches are refused");
+        Check(host.OpenLink("pinparty://pair?origin=https%3A%2F%2Fnew.example&code=x") && host.Exchange(), "pairs with the other listed site");
+        Check(at.Count == 2 && at.TrueForAll(x => x == "https://new.example") && !sent[0].Contains("t1"), "moves over without the old token");
     }
 
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title);
