@@ -85,6 +85,7 @@ bool dropMini(){
   for(int j=0;j<beforeCount;j++)known|=now[i]==ballsBefore[j];
   if(known||!balls::isBall(now[i]))continue;
   auto d=mini.drop();
+  balls::setRadius(now[i],MiniAkari::RADIUS);
   balls::teleport(now[i],d.x,d.y);
   balls::setVelocity(now[i],d.vx,d.vy);
   mini.add(now[i],balls::at<int>(now[i],balls::ID));
@@ -99,6 +100,17 @@ void tryDrop(){
  if(done){tries=0;shared->minis++;}
  else if(tries>0)tries--;
  else shared->miniFailed++;
+}
+// Lets a mini Akari who is caught between pegs fall through.
+void freeMinis(){
+ if(!mini.owner||mini.depth)return;
+ __try{
+  void* board=boardOf(mini.owner);void* now[MAX_BALLS];
+  int count=board?balls::list(board,now,MAX_BALLS):0;
+  for(int i=0;i<count;i++)if(balls::isBall(now[i])&&
+   mini.stuck(now[i],balls::at<int>(now[i],balls::ID),balls::at<float>(now[i],balls::X),balls::at<float>(now[i],balls::Y),GetTickCount()))
+   balls::setRadius(now[i],MiniAkari::PLAIN);
+ }__except(EXCEPTION_EXECUTE_HANDLER){}
 }
 extern "C" void __cdecl pinpartyAfterGreen(){
  if(!mini.leave())return;
@@ -158,7 +170,7 @@ bool drawMini(void* ball,void* graphics){
   bool& c=balls::at<bool>(graphics,balls::COLORIZE);
   colorize=c;c=false;changed=true;
   balls::Rect all{0,0,w,h};
-  balls::drawImage(graphics,image,balls::at<float>(ball,balls::DRAWN_X)-w/2,balls::at<float>(ball,balls::DRAWN_Y)-h/2,&all);
+  balls::drawImage(graphics,image,balls::at<float>(ball,balls::DRAWN_X)-w/2,balls::at<float>(ball,balls::DRAWN_Y)-MiniAkari::MIDDLE,&all);
   c=colorize;
   return true;
  }__except(EXCEPTION_EXECUTE_HANDLER){
@@ -175,7 +187,7 @@ bool hookPower(){
  static int state=0; // 0 untried, 1 ready, -1 unavailable
  if(state)return state>0;
  state=-1;
- for(unsigned at:{POWER,balls::TELEPORT,balls::DRAW_IMAGE,balls::IMAGE_CTOR,balls::NEW})if(!allows((void*)at,16,CODE))return false;
+ for(unsigned at:{POWER,balls::TELEPORT,balls::SET_RADIUS,balls::DRAW_IMAGE,balls::IMAGE_CTOR,balls::NEW})if(!allows((void*)at,16,CODE))return false;
  if(!readable((void*)balls::VTABLE,4*(balls::DRAW+1)))return false;
  void* draw=((void**)balls::VTABLE)[balls::DRAW];
  if(!allows(draw,16,CODE))return false;
@@ -488,6 +500,7 @@ void step(){
  showPicker();
  current.tick(now);
  if(tries>0){if(mini.owner)tryDrop();else tries=0;}
+ freeMinis();
  s.custom=playing;showPortrait(s);clipGame();
  if(picker.failed&&!failed)shared->customFailed++;
  shared->boardState=s.board?s.state:-1;shared->basePower=s.power;

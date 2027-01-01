@@ -1,7 +1,7 @@
 {
   "id": "akari",
   "name": "Akari",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "kind": "character",
   "editions": ["nights"],
   "requires": ["bridge"],

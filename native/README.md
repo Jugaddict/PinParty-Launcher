@@ -37,6 +37,7 @@ Akari plays through Bjorn's tile, which every profile has. While she is selected
 - She fills the empty twelfth place in the Nights picker. Press her and a green banner says she is selected, then press Play. Choosing another character lets her go. A red banner says so if her ability can't be loaded.
 - During play her picture is a round window over the original's. The game still shows the original's name and power.
 - The game's own Multiball makes the extra ball, so it scores, hits pegs and can land in the bucket like any other. The bridge then moves it to a random place along the top, as the game does for a Spooky Ball, and draws it with her picture. The game's "Multiball" text still shows. If the move or the picture fails, play goes on with a plain extra ball.
+- Her hitbox is a circle of radius 19 (a plain ball is 6), the best fit for her picture, because the game only has round balls. If she hardly moves for five seconds she shrinks to 6 and falls through.
 - The addresses for balls and pictures come from [Peggle Nights Online](https://github.com/supermandrew/peggleonline) (MIT), which uses them in the real game. In this bridge they have only run in the stand-in.
 - Not checked: Instant Replay, which may show an ordinary ball instead of her.
 - The guide she used to grant is gone. `ActivatePowerup` (0x46AA40) takes the board logic and power on the stack, not in `ecx` as Haggle's SDK says. A real-game log shows this, and the old call failed there.

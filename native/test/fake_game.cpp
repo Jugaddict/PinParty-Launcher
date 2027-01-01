@@ -56,6 +56,15 @@ __declspec(naked) static void teleport(){__asm{
  xor ecx,ecx
  ret 8
 }}
+static void __cdecl resize(Bytes b,float r){real(b,0x13c)=r;say("radius",(int)r);}
+__declspec(naked) static void setRadius(){__asm{
+ mov ecx,[esp+4]
+ push ecx
+ push eax
+ call resize
+ add esp,8
+ ret 4
+}}
 static void* pictureTable[40];
 static unsigned* pixels;
 static int pictureW,pictureH;
@@ -65,7 +74,7 @@ static void __fastcall pictureCreate(void*,void*,int w,int h){pictureW=w;picture
 static unsigned* __fastcall pictureBits(void*,void*){return pixels;}
 static void __fastcall pictureReady(void*,void*){int n=0;for(int i=0;i<pictureW*pictureH;i++)n+=pixels[i]>>24==255;say("picture",pictureW,n>300);}
 static void __cdecl showPicture(Bytes g,void** image,float x,float y,int* from){
- say("mini drawn",*image==pictureTable&&x>0&&!g[0x48]&&from[2]==pictureW&&from[3]==pictureH,(int)y+pictureH/2);
+ say("mini drawn",*image==pictureTable&&x>0&&!g[0x48]&&from[2]==pictureW&&from[3]==pictureH,(int)y+23);
 }
 __declspec(naked) static void drawPicture(){__asm{
  push ebp
@@ -173,7 +182,7 @@ int main(int argc,char** argv){
  at(app,0x934)=(int)app;at(app,0x878)=(int)app;
  jump(0x42E1D0,(void*)showBoard);jump(0x46E9C0,(void*)receivePower);jump(0x46B950,(void*)beginTurn);
  jump(0x466E80,(void*)closeLogic);jump(0x46AA40,(void*)activate);
- jump(0x492350,(void*)teleport);jump(0x51BE40,(void*)drawPicture);jump(0x525250,(void*)pictureCtor);jump(0x634E7A,(void*)make);
+ jump(0x492530,(void*)setRadius);jump(0x492350,(void*)teleport);jump(0x51BE40,(void*)drawPicture);jump(0x525250,(void*)pictureCtor);jump(0x634E7A,(void*)make);
  // The draw function needs to be in the game's own code, like the rest.
  jump(0x492000,(void*)drawBall);ballTable[25]=(void*)0x492000;ballTable[19]=(void*)ballSpeed;
  pictureTable[25]=(void*)pictureReady;pictureTable[30]=(void*)pictureCreate;pictureTable[31]=(void*)pictureBits;
