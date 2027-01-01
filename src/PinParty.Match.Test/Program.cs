@@ -2,11 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Threading;
 using PinParty.Match;
 
 // Program.exe                    rules, with everything faked
 // Program.exe --attach DLL EXE   real attach to the stand-in game window
+// Program.exe --play DLL nights akari 0 0    one round in the real game, without the website
+//                                            (-1 -1 lets the player open the map)
 class Program {
     class Pc : IInstallState {
         public Dictionary<string, string> have = new Dictionary<string, string> { { "akari", "1.0.0" }, { "moonfall-shrine", "1.0.0" } };
@@ -31,9 +34,35 @@ class Program {
 
     static int Main(string[] args) {
         if (args.Length == 3 && args[0] == "--attach") return Attach(args[1], args[2]);
+        if (args.Length == 6 && args[0] == "--play") return Play(args);
         Rules(); Website();
         Console.WriteLine("PASS launch, assignment, errors, reconnection and website messages");
         return 0;
+    }
+
+    class Anything : IInstallState {
+        public string AppVersion { get { return "0.0.0"; } }
+        public string GameFolder(string e) { return "real game check"; }
+        public IDictionary<string, string> Components(string e) { return new Dictionary<string, string> { { "akari", "0" }, { "custom", "0" } }; }
+    }
+    class Watched : IGameHost {
+        readonly SteamGames real; public BridgeLink Link;
+        public Watched(string dll) { real = new SteamGames(dll); }
+        public void Launch(string e) { real.Launch(e); }
+        public IGameLink TryAttach(string e) { return Link = (BridgeLink)real.TryAttach(e); }
+    }
+    static int Play(string[] a) {
+        var games = new Watched(a[1]);
+        using (var run = new RoundRunner(games, new Anything())) {
+            run.Assign(new RoundAssignment { Id = "check", Game = a[2], Character = a[3], MapId = "custom", Stage = int.Parse(a[4]), Slot = int.Parse(a[5]) });
+            RoundStatus last = null;
+            while (!run.Status.Final && run.Status.Phase != "failed") {
+                run.Tick(); var s = run.Status;
+                if (!s.Equals(last)) Console.WriteLine(DateTime.Now.ToString("HH:mm:ss.f") + " " + s.Phase + " score=" + s.Score + " map=" + s.MapConfirmed + " character=" + s.CharacterConfirmed + " error=" + s.Error + " " + (games.Link == null ? "" : games.Link.Details));
+                last = s; Thread.Sleep(100);
+            }
+            return run.Status.Final ? 0 : 1;
+        }
     }
 
     static RoundAssignment R(string id, string who = "kat") { return new RoundAssignment { Id = id, Game = "nights", MapId = "nights-1-1", Stage = 0, Slot = 0, Character = who }; }
@@ -80,14 +109,36 @@ class Program {
         reply = "[]"; Check(!host.Exchange(), "wrong reply type");
     }
 
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title);
+    [DllImport("user32")] static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+    // The player opens a board without a round, presses Akari's button and then Play.
+    static bool Button(RoundRunner run, System.Diagnostics.Process p, Func<string> heard) {
+        IntPtr game = IntPtr.Zero, tile = IntPtr.Zero;
+        for (int i = 0; i < 100 && tile == IntPtr.Zero; i++) {
+            run.Tick(); Thread.Sleep(100);
+            var found = GameWindow.Find().Find(w => w.ProcessId == p.Id);
+            if (found != null) tile = FindWindowEx(game = found.Handle, IntPtr.Zero, "PinParty.Akari", null);
+        }
+        Console.WriteLine("BUTTON shown=" + (tile != IntPtr.Zero));
+        if (tile == IntPtr.Zero) return false;
+        SendMessage(tile, 0x202, IntPtr.Zero, IntPtr.Zero);
+        SendMessage(game, 0x202, IntPtr.Zero, new IntPtr(474 | 536 << 16));
+        for (int i = 0; i < 60; i++) { run.Tick(); Thread.Sleep(100); }
+        bool gone = FindWindowEx(game, IntPtr.Zero, "PinParty.Akari", null) == IntPtr.Zero;
+        bool works = heard().Contains("GAME power 3 0\nGAME power 5 0\nGAME turn 0 0\nGAME activate 1 1");
+        Console.WriteLine("BUTTON hidden in play=" + gone + " ability=" + works);
+        return gone && works;
+    }
+
     static int Attach(string dll, string game) {
         int bad = 0;
-        foreach (var test in new[] { "akari", "kat", "locked", "custom" }) {
-            using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(game, test == "locked" ? "--locked" : "") { UseShellExecute = false, RedirectStandardOutput = true }))
+        foreach (var test in new[] { "akari", "kat", "locked", "custom", "button" }) {
+            using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(game, test == "locked" ? "--locked" : test == "button" ? "--manual" : "") { UseShellExecute = false, RedirectStandardOutput = true }))
             using (var run = new RoundRunner(new SteamGames(dll), new Pc())) {
                 string heard = "";
                 p.OutputDataReceived += (o, e) => { if (e.Data != null) heard += e.Data + "\n"; };
                 p.BeginOutputReadLine(); Thread.Sleep(1500);
+                if (test == "button") { if (!Button(run, p, () => heard)) { bad++; Console.WriteLine(heard); } if (!p.HasExited) p.Kill(); continue; }
                 var round = R(test, test == "locked" || test == "custom" ? "hu" : test); round.Stage = 2; round.Slot = 3;
                 if (test == "custom") { round.Stage = round.Slot = -1; round.MapId = "moonfall-shrine"; }
                 run.Assign(round);
@@ -103,7 +154,7 @@ class Program {
                 if (test == "akari") ok &= heard.Contains("GAME power 3 0\nGAME power 5 0\nGAME turn 0 0\nGAME activate 1 1");
                 if (test == "kat") ok &= heard.Contains("GAME power 0 0") && !heard.Contains("activate");
                 if (!ok) { bad++; Console.WriteLine(heard); }
-                if (!p.HasExited) p.Kill(); p.WaitForExit();
+                if (!p.HasExited) p.Kill(); p.WaitForExit(5000);
             }
         }
         Console.WriteLine(bad == 0 ? "PASS stand-in game" : "FAIL stand-in game"); return bad;

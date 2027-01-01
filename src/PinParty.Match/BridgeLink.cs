@@ -114,6 +114,11 @@ namespace PinParty.Match {
             return null;
         }
 
+        /// <summary>Raw readings for the real-game check: stage, slot and green-peg power.</summary>
+        public string Details {
+            get { return "stage=" + view.ReadInt32(StatusAt + 24) + " slot=" + view.ReadInt32(StatusAt + 28) + " power=" + view.ReadInt32(StatusAt + 32); }
+        }
+
         public void Dispose() { view.Dispose(); file.Dispose(); }
 
         [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr LoadLibrary(string path);

@@ -10,11 +10,12 @@
 #include <initializer_list>
 typedef unsigned char* Bytes;
 // Fills the address range that Peggle's code and data occupy. Linked at 0x400000.
-#pragma section(".peggle",read,write,execute)
+#pragma section(".peggle",read,write)
 __declspec(allocate(".peggle")) static unsigned char image[0x300000]={0};
 static Bytes app,board,logic;
 static HWND wnd;
 static int tile=-1,phase,ticks,shots;
+static bool manual; // --manual: the "player" opens a board without PinParty
 static bool locked; // --locked: every character but the first is unavailable
 static const int powers[]={1,3,6,4,5,2,9,12,13,7,14};
 static int& at(Bytes b,int o){return *(int*)(b+o);}
@@ -36,6 +37,7 @@ typedef void(__fastcall*Turn)(Bytes,void*);
 typedef char*(__fastcall*Close)(Bytes,void*);
 static void CALLBACK play(HWND,UINT,UINT_PTR,DWORD){
  ticks++;
+ if(manual&&phase==0&&ticks==30){at(app,0x7f4)=2;((void(__fastcall*)(Bytes,void*,int,int))0x42E1D0)(app,0,1,0);}
  if(phase==1&&ticks==5){at(logic,4)=9;phase=2;}
  if(phase==3){
   if(ticks%10)return;
@@ -59,7 +61,10 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM l){
  if(m==WM_DESTROY)PostQuitMessage(0);
  return DefWindowProcA(w,m,a,l);
 }
+static LONG WINAPI crashed(EXCEPTION_POINTERS* e){say("crash",(int)e->ExceptionRecord->ExceptionAddress,(int)e->ExceptionRecord->ExceptionCode);ExitProcess(3);}
 int main(int argc,char** argv){
+ SetUnhandledExceptionFilter(crashed);
+ manual=argc>1&&!strcmp(argv[1],"--manual");
  locked=argc>1&&!strcmp(argv[1],"--locked");
  if((unsigned)image>0x42E000||(unsigned)image+sizeof image<0x6D0000){say("memory",(int)image);return 1;}
  strcpy((char*)0x6851D0,"Peggle Nights");

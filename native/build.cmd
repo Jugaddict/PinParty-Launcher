@@ -6,7 +6,8 @@ if not exist out mkdir out
 set M=deps\minhook
 cl /nologo /EHsc /std:c++20 /W4 /Isrc test\round_test.cpp /Fo:out\ /Fe:out\round_test.exe || exit /b 1
 out\round_test.exe || exit /b 1
+rc /nologo /fo out\bridge.res src\bridge.rc || exit /b 1
 cl /nologo /EHsc /std:c++20 /O2 /MT /W4 /guard:cf /LD /Isrc /I%M%\include src\bridge.cpp ^
- %M%\src\hook.c %M%\src\buffer.c %M%\src\trampoline.c %M%\src\hde\hde32.c user32.lib ^
+ %M%\src\hook.c %M%\src\buffer.c %M%\src\trampoline.c %M%\src\hde\hde32.c out\bridge.res user32.lib gdi32.lib ^
  /Fo:out\ /Fe:out\PinPartyBridge.dll ^
  /link /DEF:bridge.def /DYNAMICBASE /NXCOMPAT /GUARD:CF || exit /b 1

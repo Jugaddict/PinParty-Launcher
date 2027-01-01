@@ -110,6 +110,7 @@ namespace PinParty.Match {
                 if (begun && Round != null && Status.Phase != "failed" && !Status.Final) { Set(Status.With("failed", "closed")); return; }
             }
             if (link != null && Round == null) link.Read(); // keeps the bridge informed that PinParty is open
+            if (link == null && Round == null) AttachQuietly();
             if (Round == null || Status.Final || Status.Phase == "failed") return;
             if (link != null && linkGame != Round.Game) { link.Dispose(); link = null; }
             if (link == null) {
@@ -130,6 +131,16 @@ namespace PinParty.Match {
             if (!begun) { begun = true; link.Begin(Round); return; }
             var seen = link.Read();
             if (seen != null) Set(seen);
+        }
+
+        DateTime nextLook;
+        /// <summary>With no round running, a game the player opened still gets Akari's button.</summary>
+        void AttachQuietly() {
+            if (clock() < nextLook) return;
+            nextLook = clock().AddSeconds(5);
+            if (installed.GameFolder("nights") == null || !installed.Components("nights").ContainsKey("akari")) return;
+            try { link = games.TryAttach("nights"); linkGame = "nights"; }
+            catch (Win32Exception) { } // only worth reporting when a round needs the game
         }
 
         public void Dispose() { if (link != null) { if (begun) link.Stop(); link.Dispose(); link = null; } }
