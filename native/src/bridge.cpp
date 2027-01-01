@@ -25,9 +25,10 @@ struct Layout{
  int duel,power;                       // fields of the board logic, -1 if unknown
  unsigned showBoard;
  int playX,playY;
+ int faceX,faceY,faceSize; // the character's round picture during play, 0 if unknown
 };
-constexpr Layout DELUXE{Edition::Deluxe,0x5D675C,"Peggle Deluxe ",0x687394,0x760,0x7b8,0x878,-1,0x154,0x128,-1,0x42F860,474,497};
-constexpr Layout NIGHTS{Edition::Nights,0x6851D0,"Peggle Nights",0x6CBE10,0x7f4,0x864,0x934,0x878,0x720,0x1ac,0x250,0x42E1D0,474,536};
+constexpr Layout DELUXE{Edition::Deluxe,0x5D675C,"Peggle Deluxe ",0x687394,0x760,0x7b8,0x878,-1,0x154,0x128,-1,0x42F860,474,497,0,0,0};
+constexpr Layout NIGHTS{Edition::Nights,0x6851D0,"Peggle Nights",0x6CBE10,0x7f4,0x864,0x934,0x878,0x720,0x1ac,0x250,0x42E1D0,474,536,400,48,80};
 const Layout* layout=nullptr;
 HMODULE self=nullptr;
 HWND window=nullptr;
@@ -81,28 +82,13 @@ bool hookPower(){
  static int state=0; // 0 untried, 1 ready, -1 unavailable
  if(state)return state>0;
  state=-1;
- for(unsigned at:{POWER,GUIDE})if(!allows((void*)at,16,CODE))return false;
+ for(unsigned at:{POWER})if(!allows((void*)at,16,CODE))return false;
  if(MH_Initialize()!=MH_OK)return false;
  if(MH_CreateHook((void*)POWER,(void*)onPower,&originalPower)!=MH_OK||MH_EnableHook((void*)POWER)!=MH_OK){
   MH_Uninitialize();return false;
  }
  state=1;return true;
 }
-void activateGuide(void* logic){
- reinterpret_cast<void(__thiscall*)(void*,int,int)>(GUIDE)(logic,SuperGuide,1);
-}
-// The guide is a bonus. If the game refuses it, play goes on without it.
-void grantGuide(const Snapshot& s){
- static bool broken=false;
- if(!echo.nextTurn(s.logic,s.state)||broken)return;
-#ifdef _MSC_VER
- __try{activateGuide(const_cast<void*>(s.logic));shared->guides++;}
- __except(EXCEPTION_EXECUTE_HANDLER){broken=true;shared->guideFailed++;}
-#else
- activateGuide(const_cast<void*>(s.logic));shared->guides++;
-#endif
-}
-
 // Notes where a memory error happened and lets the game handle it as usual.
 LONG CALLBACK noteFault(EXCEPTION_POINTERS* e){
  if(e->ExceptionRecord->ExceptionCode!=EXCEPTION_ACCESS_VIOLATION)return EXCEPTION_CONTINUE_SEARCH;
@@ -315,8 +301,45 @@ void showPicker(){
   tileCount=0;
  }
  showBanner();
+}
+
+// ---- The custom character's picture during play -----------------------------
+// A round window over the original's picture. Clicks pass through to the game.
+HWND faceWindow=nullptr;
+LRESULT CALLBACK faceProc(HWND w,UINT m,WPARAM a,LPARAM l){
+ if(m==WM_NCHITTEST)return HTTRANSPARENT;
+ if(m==WM_ERASEBKGND)return 1;
+ if(m==WM_PAINT){
+  PAINTSTRUCT p;HDC dc=BeginPaint(w,&p);
+  RECT r;GetClientRect(w,&r);
+  HBITMAP art=playing?LoadBitmapW(self,MAKEINTRESOURCEW(playing->portrait)):nullptr;
+  if(art){
+   HDC from=CreateCompatibleDC(dc);HGDIOBJ old=SelectObject(from,art);
+   SetStretchBltMode(dc,HALFTONE);SetBrushOrgEx(dc,0,0,nullptr);
+   StretchBlt(dc,0,0,r.right,r.bottom,from,0,0,240,240,SRCCOPY);
+   SelectObject(from,old);DeleteDC(from);DeleteObject(art);
+  }
+  EndPaint(w,&p);return 0;
+ }
+ return DefWindowProcW(w,m,a,l);
+}
+void showPortrait(const Snapshot& s){
+ bool show=playing&&playing->portrait&&layout->faceSize&&s.board&&s.state!=CharacterDialog&&s.state!=InitLevel;
+ if(show==(faceWindow!=nullptr))return;
+ if(!show){DestroyWindow(faceWindow);faceWindow=nullptr;return;}
+ static ATOM kind=windowClass(L"PinParty.Portrait",faceProc,(LPCWSTR)IDC_ARROW);(void)kind;
+ RECT r{};GetClientRect(window,&r);
+ int wide=layout->faceSize*r.right/800,high=layout->faceSize*r.bottom/600;
+ faceWindow=CreateWindowW(L"PinParty.Portrait",playing->name,WS_CHILD,
+  layout->faceX*r.right/800-wide/2,layout->faceY*r.bottom/600-high/2,wide,high,window,nullptr,self,nullptr);
+ if(!faceWindow)return;
+ SetWindowRgn(faceWindow,CreateEllipticRgn(0,0,wide+1,high+1),FALSE);
+ ShowWindow(faceWindow,SW_SHOWNA);
+}
+
+void clipGame(){
  // Stops the game from drawing over these windows while they are up.
- bool up=tileCount||bannerWindow;
+ bool up=tileCount||bannerWindow||faceWindow;
  LONG style=GetWindowLongW(window,GWL_STYLE);
  if(up&&!(style&WS_CLIPCHILDREN)){SetWindowLongW(window,GWL_STYLE,style|WS_CLIPCHILDREN);addedClip=true;}
  if(!up&&addedClip){SetWindowLongW(window,GWL_STYLE,style&~WS_CLIPCHILDREN);addedClip=false;}
@@ -363,7 +386,7 @@ void step(){
  else picker.hide();
  showPicker();
  current.tick(now);
- grantGuide(s);
+ s.custom=playing;showPortrait(s);clipGame();
  if(picker.failed&&!failed)shared->customFailed++;
  shared->boardState=s.board?s.state:-1;shared->basePower=s.power;
  publish();

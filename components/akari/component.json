@@ -5,6 +5,6 @@
   "kind": "character",
   "editions": ["nights"],
   "requires": ["bridge"],
-  "description": "Lunar Echo: green pegs split your shot and give you a guide on the next turn.",
+  "description": "Lunar Echo: green pegs split your shot.",
   "files": []
 }

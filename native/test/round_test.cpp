@@ -63,10 +63,7 @@ int main(){
  {T t;t.g.s.score=400;t.r.start(1,Edition::Nights,0,0,"bjorn",t.now);t.run(3500);t.picker(0,1);t.run(100);CHECK(t.r.error==Error::WrongMap);}
  {T t;t.r.start(1,Edition::Nights,0,0,"bjorn",t.now);t.run(3500);t.picker(0,0);t.g.s.score=400;t.run(2500);t.g.s.state=1;t.g.s.power=1;t.run(13000);CHECK(t.r.error==Error::ScoreUnavailable);}
  {T t;LunarEcho e;int a,b;CHECK(e.green(&a,0,true)==0);e.select(&a);
-  CHECK(e.green(&a,5,true)==5&&e.green(&b,0,true)==0&&!e.nextTurn(&a,1));
-  CHECK(e.green(&a,0,true)==3&&!e.nextTurn(&a,2)&&e.green(&a,0,true)==3&&!e.nextTurn(&a,3)&&e.nextTurn(&a,1)&&!e.nextTurn(&a,1));
-  e.green(&a,0,true);CHECK(!e.nextTurn(&a,1)&&!e.nextTurn(&a,2)&&!e.nextTurn(&a,5)&&!e.nextTurn(&a,1));
-  e.green(&a,0,true);CHECK(!e.nextTurn(&b,2)&&!e.nextTurn(&a,2)&&!e.nextTurn(&a,1));}
+  CHECK(e.green(&a,5,true)==5&&e.green(&b,0,true)==0&&e.green(&a,0,false)==0&&e.green(&a,0,true)==3);e.clear();CHECK(e.green(&a,0,true)==0);}
  {T t;CustomPicker b(t.g);const Character &akari=*find("akari"),&other=*find("sample");
   auto go=[&](int state,int power){t.g.s.state=state;t.g.s.power=power;b.tick(t.g.s,true);};
   b.press(akari);CHECK(!b.chosen);t.picker(2,3);go(9,0);CHECK(b.visible);b.press(akari);CHECK(b.chosen&&t.g.tile==0);

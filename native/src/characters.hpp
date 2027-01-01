@@ -13,7 +13,8 @@ struct Character{
  int power;                 // power the game reports once this tile is chosen
  Ability ability;
  const wchar_t* name=nullptr; // custom characters only: the name on the banner
- int art=0;                   // and their 96 by 96 picture in bridge.rc
+ int art=0;                   // their 96 by 96 button in bridge.rc
+ int portrait=0;              // and their 240 by 240 picture during play
  bool custom()const{return ability!=Ability::Native;}
 };
 constexpr Character CHARACTERS[]={
@@ -30,9 +31,9 @@ constexpr Character CHARACTERS[]={
  {"marina",-1,10,Electrobolt,Ability::Native},
  // Custom characters press Bjorn's tile, which every profile has, so that the game
  // has a character to draw. Their ability works whichever original is underneath.
- {"akari",-1,0,SuperGuide,Ability::LunarEcho,L"AKARI",101},
+ {"akari",-1,0,SuperGuide,Ability::LunarEcho,L"AKARI",101,201},
 #ifdef PINPARTY_SAMPLE // a second one, to test the select screen with several
- {"sample",-1,0,SuperGuide,Ability::LunarEcho,L"SAMPLE",101},
+ {"sample",-1,0,SuperGuide,Ability::LunarEcho,L"SAMPLE",101,201},
 #endif
 };
 inline const Character* find(const char* id){

@@ -29,8 +29,7 @@ static void __fastcall showBoard(Bytes a,void*,int,int){
 static void __fastcall doPower(Bytes,void*,void*,void*,int id,int){volatile int pad=id;say("power",pad);}
 static void __fastcall beginTurn(Bytes l,void*){volatile Bytes keep=l;(void)keep;say("turn");}
 static char* __fastcall closeLogic(Bytes l,void*){volatile Bytes keep=l;(void)keep;say("closed");return nullptr;}
-static bool badGuide; // --badguide: granting the guide fails
-static void __fastcall activate(Bytes,void*,int id,int n){if(badGuide)*(volatile int*)0=1;say("activate",id,n);}
+static void __fastcall activate(Bytes,void*,int id,int n){say("activate",id,n);}
 // Calls the green-peg function as optimised code does, with live values in every register.
 static unsigned powerAt=0x46E9C0,seen[6];
 static void* powerBody=(void*)doPower;
@@ -107,7 +106,6 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM l){
 static LONG WINAPI crashed(EXCEPTION_POINTERS* e){say("crash",(int)e->ExceptionRecord->ExceptionAddress,(int)e->ExceptionRecord->ExceptionCode);ExitProcess(3);}
 int main(int argc,char** argv){
  SetUnhandledExceptionFilter(crashed);
- badGuide=argc>2;
  manual=argc>1&&!strcmp(argv[1],"--manual");
  locked=manual||(argc>1&&!strcmp(argv[1],"--locked"));
  if((unsigned)image>0x42E000||(unsigned)image+sizeof image<0x6D0000){say("memory",(int)image);return 1;}

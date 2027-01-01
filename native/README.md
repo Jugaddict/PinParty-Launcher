@@ -30,10 +30,11 @@ Build with `build.cmd` in an x86 Visual Studio prompt after `git submodule updat
 
 ## Akari
 
-Akari plays through Bjorn's tile, which every profile has. While she is selected, green pegs split the ball and the next turn gets the guide (Lunar Echo). Her ability is turned on for that board only, and works whichever original character is underneath. A round never counts if it can't be turned on.
+Akari plays through Bjorn's tile, which every profile has. While she is selected, green pegs split the ball (Lunar Echo). Her ability is due to be redesigned. Her ability is turned on for that board only, and works whichever original character is underneath. A round never counts if it can't be turned on.
 
 - She fills the empty twelfth place in the Nights picker. Press her and a green banner says she is selected, then press Play. Choosing another character lets her go. A red banner says so if her ability can't be loaded.
-- The game still shows Bjorn's portrait and name.
+- During play her picture is a round window over the original's. The game still shows the original's name and power.
+- The guide she used to grant is gone. `ActivatePowerup` (0x46AA40) takes the board logic and power on the stack, not in `ecx` as Haggle's SDK says. A real-game log shows this, and the old call failed there.
 - Moonfall 0.4.1 only reacted to explicit power ids. The game sends 0 for a normal green peg, as Moonfall 0.6.0's live log shows, so that version most likely never triggered in play. The bridge handles 0.
 - Moonfall 0.6.0 replaced Lunar Echo with Lunar Orbit and needs a rebuilt `main.pak`. The bridge doesn't use it.
 
@@ -62,7 +63,7 @@ Akari plays through Bjorn's tile, which every profile has. While she is selected
 
 - **Rules:** scripted games and a scripted website.
 - **Mechanics:** on Windows in CI, attached to a stand-in window with Peggle's memory layout. This covers attaching, messages, hooks, scores, several custom characters and wrong choices.
-- **Real Peggle Nights, first test build:** attaching, showing and selecting Akari, and splitting the ball on green pegs worked. The game then crashed. The turn hook most likely caused it and is gone, but the fix, the guide, lobby rounds, scores and every Deluxe feature are unproven until the check below passes.
+- **Real Peggle Nights, test build 2:** attaching, selecting Akari, letting her go, and splitting the ball work, and a level ran to the end without a crash. Her picture during play, lobby rounds, scores and every Deluxe feature are unproven until the check below passes.
 
 ## Real-game check
 
