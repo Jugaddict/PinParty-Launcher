@@ -115,10 +115,11 @@ __declspec(naked) void onPower(){
   add esp,4
   popad
   popfd
-  push dword ptr [esp+16]
-  push dword ptr [esp+16]
-  push dword ptr [esp+16]
-  push dword ptr [esp+16]
+  push 50504231h // marks the stack, to see whether the game's function removes its own four values
+  push dword ptr [esp+20]
+  push dword ptr [esp+20]
+  push dword ptr [esp+20]
+  push dword ptr [esp+20]
   call dword ptr [originalPower]
   pushfd
   pushad
@@ -126,7 +127,13 @@ __declspec(naked) void onPower(){
   call pinpartyAfterGreen
   popad
   popfd
+  cmp dword ptr [esp],50504231h
+  jne kept
+  add esp,4
   ret 16
+ kept: // it left them, so the caller expects to remove them
+  add esp,20
+  ret
  }
 }
 // Draws her balls with her picture. Every other ball and peg goes straight to the game.

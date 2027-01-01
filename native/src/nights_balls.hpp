@@ -25,13 +25,15 @@ inline int list(const void* board,void** out,int max){
 inline bool isBall(const void* b){return b&&at<unsigned>(b,0)==VTABLE&&at<int>(b,KIND)==2;}
 
 __declspec(noinline) inline void teleport(void* ball,float x,float y){
- unsigned f=TELEPORT;
+ unsigned f=TELEPORT,stack;
  __asm{
   pushad
+  mov stack,esp
   push y
   push x
   mov esi,ball
   call f
+  mov esp,stack // right whoever removes the values
   popad
  }
 }
@@ -39,15 +41,17 @@ inline void setVelocity(void* ball,float x,float y){method<void(__thiscall*)(voi
 
 struct Rect{int x,y,w,h;};
 __declspec(noinline) inline void drawImage(void* graphics,void* image,float x,float y,const Rect* from){
- unsigned f=DRAW_IMAGE;
+ unsigned f=DRAW_IMAGE,stack;
  __asm{
   pushad
+  mov stack,esp
   push from
   push y
   push x
   push image
   mov eax,graphics
   call f
+  mov esp,stack // right whoever removes the values
   popad
  }
 }
