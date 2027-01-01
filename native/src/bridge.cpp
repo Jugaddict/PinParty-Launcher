@@ -28,7 +28,7 @@ struct Layout{
  int faceX,faceY,faceSize; // the character's round picture during play, 0 if unknown
 };
 constexpr Layout DELUXE{Edition::Deluxe,0x5D675C,"Peggle Deluxe ",0x687394,0x760,0x7b8,0x878,-1,0x154,0x128,-1,0x42F860,474,497,0,0,0};
-constexpr Layout NIGHTS{Edition::Nights,0x6851D0,"Peggle Nights",0x6CBE10,0x7f4,0x864,0x934,0x878,0x720,0x1ac,0x250,0x42E1D0,474,536,400,48,80};
+constexpr Layout NIGHTS{Edition::Nights,0x6851D0,"Peggle Nights",0x6CBE10,0x7f4,0x864,0x934,0x878,0x720,0x1ac,0x250,0x42E1D0,474,536,401,72,82};
 const Layout* layout=nullptr;
 HMODULE self=nullptr;
 HWND window=nullptr;
@@ -333,7 +333,11 @@ void showPortrait(const Snapshot& s){
  faceWindow=CreateWindowW(L"PinParty.Portrait",playing->name,WS_CHILD,
   layout->faceX*r.right/800-wide/2,layout->faceY*r.bottom/600-high/2,wide,high,window,nullptr,self,nullptr);
  if(!faceWindow)return;
- SetWindowRgn(faceWindow,CreateEllipticRgn(0,0,wide+1,high+1),FALSE);
+ // Leaves out the game's small green-peg counter, which overlaps the picture's top.
+ HRGN shape=CreateEllipticRgn(0,0,wide+1,high+1);
+ HRGN counter=CreateEllipticRgn(wide/2-13*wide/80,-15*high/80,wide/2+13*wide/80+1,4*high/80+1);
+ CombineRgn(shape,shape,counter,RGN_DIFF);DeleteObject(counter);
+ SetWindowRgn(faceWindow,shape,FALSE);
  ShowWindow(faceWindow,SW_SHOWNA);
 }
 
