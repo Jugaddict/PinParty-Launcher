@@ -10,7 +10,7 @@
 #include <initializer_list>
 typedef unsigned char* Bytes;
 // Fills the address range that Peggle's code and data occupy. Linked at 0x400000.
-#pragma section(".peggle",read,write,execute)
+#pragma section(".peggle",read,write)
 __declspec(allocate(".peggle")) static unsigned char image[0x300000]={0};
 static Bytes app,board,logic;
 static HWND wnd;
