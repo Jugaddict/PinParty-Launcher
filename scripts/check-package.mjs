@@ -1,4 +1,4 @@
-// Run on the staged payload after MakeAppx validation and round-trip extraction.
+// Verify the extracted portable ZIP.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'

@@ -33,13 +33,13 @@ The bridge still connects to a running game to read the score and set the charac
 
 ## What protects players now
 
-- **Approval.** Nothing is published or updated automatically. The owner publishes each version by hand.
-- **Integrity.** PinParty checks every map against its published hash before copying it to a game. It only tells players about new versions and never downloads or runs them.
+- **Approval.** Only map data updates automatically. The owner publishes each version by hand.
+- **Integrity.** PinParty checks every map against its published hash before copying it to a game. App and character updates require manual ZIP downloads.
 - **Limits.** PinParty runs without administrator rights. In a game folder it can write only `levelpacks/*.pak`, and never replaces a file it doesn't recognise.
 - **Links.** A `pinparty:` link can only connect to the PinParty website. Other addresses are ignored.
-- **Testing.** Every build is unzipped, run, updated and removed on a clean Windows machine. Builds are not virus-scanned.
+- **Testing.** Every build is unzipped, run, updated and removed on a clean Windows machine. CI attempts a Defender scan when available. Check the scan log and complete the steps below.
 
-The hash and the download come from the same GitHub account, so they protect against damaged or swapped downloads, not against someone taking over that account. Use two-factor sign-in on it.
+The website catalog supplies map hashes and GitHub supplies the files. Both projects share an owner, so they protect against damaged or swapped downloads, not against someone taking over that account. Use two-factor sign-in on it.
 
 ## Code signing
 
@@ -54,3 +54,4 @@ After the identity check, add signing to `scripts/build.ps1` for `PinParty.exe`,
 3. On a normal Windows PC with Defender fully on, download the zip in a browser, unzip it and run PinParty. Stop at any detection.
 4. Check that both real games are found, play a round in each with a built-in character, and one as Akari in Nights.
 5. Choose **Remove from PC**, and check that both games still start from Steam with their saves.
+

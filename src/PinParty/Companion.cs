@@ -24,15 +24,14 @@ namespace PinParty
     {
         public static readonly string AppFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         public static readonly string DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinParty");
-        public static bool Packaged => File.Exists(Path.Combine(AppFolder, "AppxManifest.xml"));
         public bool Pending { get; private set; }
         static readonly string[] GameProcesses = { "Peggle", "PeggleNights", "popcapgame1" };
 
         public readonly Manifest Manifest = Manifest.Parse(File.ReadAllText(Path.Combine(AppFolder, "content.json")));
-        readonly ContentInstaller installer;
+        ContentInstaller installer;
         volatile List<GameState> games = new List<GameState>();
 
-        public Companion() { installer = new ContentInstaller(Manifest, AppFolder, DataFolder); }
+        public Companion() { installer = new ContentInstaller(Updates.Load(Manifest, DataFolder), AppFolder, DataFolder); }
 
         // What the lobby is told. Read from the match thread, so it only looks at the last finished check.
         GameState State(string edition) => games.FirstOrDefault(g => g.Edition.Id == edition);
@@ -51,6 +50,7 @@ namespace PinParty
         /// <summary>Detects games, then installs or repairs content. While a game is open it only looks.</summary>
         public IReadOnlyList<GameState> Refresh(bool verifyOnly = false)
         {
+            installer = new ContentInstaller(Updates.Load(Manifest, DataFolder), AppFolder, DataFolder);
             var libraries = Steam.Libraries(SteamFolders());
             Pending = !verifyOnly && GameRunning();
             var found = new List<GameState>();

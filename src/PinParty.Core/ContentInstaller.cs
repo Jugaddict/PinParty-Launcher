@@ -92,6 +92,8 @@ namespace PinParty.Core
         {
             string target = Target(record.Folder, file.Path);
             string source = Path.Combine(appFolder, "content", edition.Id, Path.GetFileName(file.Path));
+            string cached = Updates.Cached(dataFolder, file.Sha256);
+            if (File.Exists(cached) && Hashes.OfFile(cached) == file.Sha256) source = cached;
             var owned = record.Files.FirstOrDefault(o => SamePath(o.Path, file.Path));
             string current = File.Exists(target) ? Hashes.OfFile(target) : null;
             if (current == file.Sha256)

@@ -4,13 +4,11 @@ PinParty connects your own Steam copies of Peggle Deluxe and Peggle Nights to th
 
 > **Not released yet.** PinParty is still being tested with the real games, so there is no Windows download under [Releases](https://github.com/Jugaddict/PinParty-Launcher/releases/latest) yet. If you still have an older `PinPartySetup.exe`, do not run it. See [Security](SECURITY.md).
 
-## Windows automatic updates
+## Portable updates
 
-For the signed distribution, use the published **PinParty.appinstaller** on Windows 10 build 19041 or later. Open PinParty from Start before joining a lobby. Windows checks for updates on each launch. If Peggle is open, leave PinParty running and close Peggle to let deferred map updates finish. Never install a validation build.
+Launch PinParty directly to automatically update bundled maps. Leave it running and close Peggle to finish pending changes. New characters and app versions appear as notices. Use **View releases** to get the next ZIP. See [Windows updates](guides/windows-updates.md).
 
-Choose Akari in the Nights lobby and in the game. A green peg drops a Mini Akari ball. In Deluxe the original roster is unchanged.
-
-See [Windows updates](guides/windows-updates.md) for the release process, checks and removal. The following ZIP instructions apply only to the portable edition, which requires manual updates.
+Choose Akari in Nights. A green peg drops a Mini Akari ball. Deluxe keeps the original roster.
 
 ## Portable setup
 

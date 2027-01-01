@@ -19,7 +19,7 @@ namespace PinParty
         static readonly Color Back = Color.FromArgb(28, 20, 61), Card = Color.FromArgb(44, 34, 88), Gold = Color.FromArgb(255, 205, 86);
 
         readonly Companion companion;
-        readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        readonly HttpClient http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { MaxResponseContentBufferSize = Updates.Limit, Timeout = TimeSpan.FromSeconds(20) };
         const string Releases = "https://github.com/Jugaddict/PinParty-Launcher/releases/latest";
         readonly MatchHost match;
         readonly CancellationTokenSource closing = new CancellationTokenSource();
@@ -27,6 +27,8 @@ namespace PinParty
         readonly Label headline = new Label(), message = new Label(), lobby = new Label();
         readonly List<Button> actions = new List<Button>();
         bool busy;
+        readonly Label notices = new Label { ForeColor = Gold, AutoEllipsis = true };
+        readonly System.Windows.Forms.Timer periodic = new System.Windows.Forms.Timer { Interval = 1800000 };
         readonly System.Windows.Forms.Timer deferred = new System.Windows.Forms.Timer { Interval = 5000 };
 
         public MainForm(Companion companion, string link)
@@ -39,7 +41,7 @@ namespace PinParty
             Font = new Font("Segoe UI", 10);
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96, 96);
-            ClientSize = new Size(600, 440);
+            ClientSize = new Size(600, 514);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -76,6 +78,10 @@ namespace PinParty
             Add("Remove from PC", 330, 396, 150, 32, RemoveAll);
             Add("Help", 488, 396, 88, 32, () => { Open("https://github.com/Jugaddict/PinParty-Launcher#troubleshooting"); return Task.CompletedTask; });
 
+            notices.SetBounds(24, 438, 406, 68);
+            Controls.Add(notices);
+            Add("View releases", 438, 444, 138, 38, () => { Open(Releases); return Task.CompletedTask; });
+            periodic.Tick += async (s, e) => await Run(() => CheckVersion(false));
             match = new MatchHost(companion, Path.Combine(Companion.AppFolder, "PinPartyBridge.dll"));
             match.StatusChanged += line => OnWindow(() => lobby.Text = line);
 
@@ -86,7 +92,7 @@ namespace PinParty
                 deferred.Stop();
                 await Run(() => Refresh("Checked installed characters and maps after Peggle closed."));
             };
-            FormClosed += (s, e) => { deferred.Dispose(); closing.Cancel(); match.Dispose(); };
+            FormClosed += (s, e) => { periodic.Dispose(); deferred.Dispose(); closing.Cancel(); http.Dispose(); match.Dispose(); };
         }
 
         async Task Start(string link)
@@ -95,7 +101,7 @@ namespace PinParty
             await Refresh("", verifyOnly: link != null);
             if (link != null) OnLink(link);
             match.Start();
-            await CheckVersion(false);
+            if (link == null) await CheckVersion(false);
         }
 
         void OnLink(string link)
@@ -144,41 +150,49 @@ namespace PinParty
             await Refresh("Folder saved.");
         }
 
-        // App Installer checks the signed package on launch. ZIP users keep their manual update flow.
         async Task CheckVersion(bool manual)
         {
-            if (Companion.Packaged)
+            periodic.Start();
+            var lines = new List<string>();
+            try
             {
-                if (manual) message.Text = "Windows checks for PinParty, character and map updates on launch. Close Peggle and reopen PinParty to check now.";
-                return;
+                var json = await http.GetStringAsync(Website + "catalog");
+                var catalog = PinParty.Core.Json.Read<Catalog>(json);
+                var names = Updates.Characters(catalog, companion.Manifest);
+                if (names.Length > 0) lines.Add("New or updated characters — " + names);
+                if (await Task.Run(() => Updates.Sync(companion.Manifest, Companion.DataFolder, catalog, http.GetByteArrayAsync)))
+                {
+                    if (closing.IsCancellationRequested) return;
+                    await Refresh("Map download verified. See game status above.");
+                }
             }
-            string latest;
+            catch (Exception e) when (IsExpected(e) || e is FormatException)
+            {
+                lines.Add("Map or character check failed. Try again later.");
+            }
+            if (closing.IsCancellationRequested) return;
             try
             {
                 var json = await http.GetStringAsync("https://api.github.com/repos/Jugaddict/PinParty-Launcher/releases/latest");
-                latest = System.Text.RegularExpressions.Regex.Match(json, "\"tag_name\"\\s*:\\s*\"v?([^\"]+)\"").Groups[1].Value;
+                var latest = Updates.NewRelease(json, companion.Manifest.Version);
+                if (latest != null) lines.Insert(0, "PinParty " + latest + " available — choose View releases.");
             }
-            catch (Exception e) when (IsExpected(e))
+            catch (Exception e) when (IsExpected(e) || e is FormatException)
             {
-                if (manual) message.Text = "Could not check for updates. Check your internet connection and try again.";
-                return;
+                lines.Add("App update check unavailable.");
             }
-            if (!SemVer.TryParse(latest, out var found) || found.CompareTo(SemVer.Parse(companion.Manifest.Version)) <= 0)
-            {
-                if (manual) message.Text = "You have the latest version.";
-                return;
-            }
-            message.Text = "PinParty " + latest + " is available. Close Peggle and PinParty, then unzip the new download over this folder.";
-            if (manual) Open(Releases);
+            if (closing.IsCancellationRequested) return;
+            notices.Text = lines.Count > 0 ? string.Join(Environment.NewLine, lines) :
+                manual ? "No updates available." : "";
         }
 
         async Task RemoveAll()
         {
-            if (MessageBox.Show(this, Companion.Packaged ? "Remove installed maps? Then uninstall PinParty in Windows Settings before opening it again." : "Remove PinParty's maps from your games and disconnect lobby links? Your saves and other mods stay. Afterwards, delete the PinParty folder.",
+            if (MessageBox.Show(this, "Remove PinParty's maps from your games and disconnect lobby links? Your saves and other mods stay. Afterwards, delete the PinParty folder.",
                 "PinParty", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             var left = await Task.Run(() => companion.RemoveAll());
-            if (!Companion.Packaged) LobbyLinks.Remove();
-            MessageBox.Show(this, left.Count == 0 ? (Companion.Packaged ? "Now uninstall PinParty in Windows Settings." : "Done. You can delete the PinParty folder now.") : "Done, except:\n" + string.Join("\n", left), "PinParty");
+            LobbyLinks.Remove();
+            MessageBox.Show(this, left.Count == 0 ? "Done. You can delete the PinParty folder now." : "Done, except:\n" + string.Join("\n", left), "PinParty");
             Close();
         }
 

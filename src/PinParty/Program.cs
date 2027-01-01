@@ -23,7 +23,7 @@ namespace PinParty
                 if (!first) { Links.Send(link); return 0; }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                try { if (!Companion.Packaged) LobbyLinks.Register(); Application.Run(new MainForm(new Companion(), link)); }
+                try { LobbyLinks.Register(); Application.Run(new MainForm(new Companion(), link)); }
                 catch (Exception e) when (Errors.IsFileProblem(e))
                 {
                     MessageBox.Show("PinParty could not start: " + e.Message + "\n\nUnzip the whole PinParty download into a folder and run it from there.", "PinParty", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -53,7 +53,7 @@ namespace PinParty
             try
             {
                 var left = new Companion().RemoveAll();
-                if (!Companion.Packaged) LobbyLinks.Remove();
+                LobbyLinks.Remove();
                 if (left.Count > 0) File.WriteAllLines(Path.Combine(Companion.DataFolder, "left-in-place.txt"), left);
                 return 0;
             }
