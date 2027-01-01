@@ -11,6 +11,10 @@ namespace PinParty.Match {
         void Stop();
         RoundStatus Read();
     }
+    public interface IMapLayout {
+        bool SingleMoonfallPack();
+    }
+
     /// <summary>Starts and finds games. Replaced by a fake in the tests.</summary>
     public interface IGameHost {
         void Launch(string edition);
@@ -46,8 +50,10 @@ namespace PinParty.Match {
         string linkGame;
         DateTime since;
         bool launched, begun;
-        /// <summary>Starts the game and chooses the map and character. Kept, but not used: players do this themselves.</summary>
+        /// <summary>Test mode also starts Steam. The desktop app leaves Steam launch to the player.</summary>
         public bool Automatic;
+        public volatile bool AutoSelect;
+        bool selected;
 
         public RoundAssignment Round { get; private set; }
         public RoundStatus Status { get; private set; }
@@ -67,6 +73,7 @@ namespace PinParty.Match {
             Round = next; Status = new RoundStatus(); sequence = 0; unsent.Clear();
             launched = begun = false; since = clock();
             if (next == null) return;
+            selected = Automatic || AutoSelect;
             Queue(Status);
             string problem = Check(next);
             if (problem != null) Set(Status.With("failed", problem));
@@ -78,7 +85,9 @@ namespace PinParty.Match {
             if (r.Game != "nights" && NightsOnly.Contains(r.Character)) return "character-unavailable";
             var have = installed.Components(r.Game);
             if (CustomCharacters.Contains(r.Character) && !have.ContainsKey(r.Character)) return "character-missing";
-            if (r.Stage < 0 && !have.ContainsKey(r.MapId)) return "map-missing";
+            if (r.Stage < 0) {
+                if (r.Stage != -1 || r.Slot != -1 || r.MapId == null || !have.ContainsKey(r.MapId)) return "map-missing";
+            } else if (r.Stage >= (r.Game == "nights" ? 12 : 11) || r.Slot < 0 || r.Slot > 4 || r.MapId == "moonfall-shrine") return "map-unavailable";
             return null;
         }
 
@@ -131,7 +140,19 @@ namespace PinParty.Match {
                 linkGame = Round.Game;
                 Set(Status.With("attaching"));
             }
-            if (!begun) { begun = true; Round.ByHand = !Automatic; link.Begin(Round); return; }
+            if (!begun) {
+                begun = true;
+                Round.ByHand = !selected;
+                if (Round.Stage < 0) {
+                    // Custom positions are local. Never accept an extra stage from the network.
+                    if (selected && Round.Game == "nights" && Round.MapId == "moonfall-shrine" &&
+                        installed is IMapLayout layout && layout.SingleMoonfallPack()) {
+                        Round.Stage = 12; Round.Slot = 0;
+                    } else Round.ByHand = true;
+                }
+                link.Begin(Round);
+                return;
+            }
             var seen = link.Read();
             if (seen != null) Set(seen);
         }

@@ -29,6 +29,21 @@ struct T{
  }
 };
 int main(){
+ for(int editionIndex=0;editionIndex<2;++editionIndex){
+  const bool nights=editionIndex!=0;T t;t.g.n=nights;
+  const int count=nights?12:11;
+  for(int i=0;i<count*5+(nights?1:0);++i){
+   t.g.s={};t.g.s.atMenu=true;t.g.opened=-1;
+   t.r.start(i+1,nights?Edition::Nights:Edition::Deluxe,i/5,i%5,"kat",t.now);
+   t.run(2500);CHECK(t.g.opened==-1);
+   t.run(1000);CHECK(t.g.opened==i);
+   t.picker(i/5,i%5);t.run(300);CHECK(t.r.flags&CONFIRMED_MAP);
+   t.r.stop();
+  }
+ }
+ {T t;t.r.start(1,Edition::Nights,12,1,"kat",0);CHECK(t.r.error==Error::MapUnavailable);}
+ std::puts("PASS automatic menu routing for 115 standard boards and Moonfall");
+
  {T t;t.toPlay("kat",Pyramid);
   CHECK(t.g.opened==13&&t.g.tile==3&&t.g.plays==1&&t.r.phase==Phase::Playing);
   CHECK(t.r.flags==(CONFIRMED_MAP|CONFIRMED_CHARACTER)&&t.r.score==0&&!t.g.akari);

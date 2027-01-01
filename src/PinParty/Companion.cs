@@ -20,7 +20,7 @@ namespace PinParty
     }
 
     /// <summary>Finds the games and keeps their PinParty content current. No window code here.</summary>
-    sealed class Companion : IInstallState
+    sealed class Companion : IInstallState, IMapLayout
     {
         public static readonly string AppFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         public static readonly string DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinParty");
@@ -39,6 +39,22 @@ namespace PinParty
         public string GameFolder(string edition) => State(edition)?.Folder;
         public IDictionary<string, string> Components(string edition) =>
             new Dictionary<string, string>(State(edition)?.Content?.Components ?? new Dictionary<string, string>());
+
+        public bool SingleMoonfallPack()
+        {
+            var folder = GameFolder("nights");
+            if (folder == null || Pending) return false;
+            try
+            {
+                var dir = Path.Combine(folder, "levelpacks");
+                if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0) return false;
+                var packs = Directory.GetFiles(dir, "*.pak");
+                return packs.Length == 1 && string.Equals(Path.GetFileName(packs[0]), "Moonfall.pak", StringComparison.OrdinalIgnoreCase)
+                    && (File.GetAttributes(packs[0]) & FileAttributes.ReparsePoint) == 0
+                    && Hashes.OfFile(packs[0]) == "67e5ca95601f7ae6b92151f773a67fe92c04ac36c67d2bbb0e2eecc94546ef2d";
+            }
+            catch (Exception e) when (Errors.IsFileProblem(e)) { return false; }
+        }
 
         public static bool GameRunning()
         {
