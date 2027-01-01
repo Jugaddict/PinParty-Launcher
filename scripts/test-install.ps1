@@ -50,7 +50,7 @@ Check 'keeps its installer for rollback' ((Get-ChildItem "$data\installers\PinPa
 Check 'detects both games and reports ready' ((Report) -eq 0)
 $report = Get-Content $work\report.txt
 Check 'both editions ready' (($report -contains 'nights: ready') -and ($report -contains 'deluxe: ready'))
-Check 'reports Akari and the game connection' (($report -contains '  akari 0.5.1') -and ($report -contains '  bridge 1.0.0'))
+Check 'reports Akari and the game connection' (($report -contains '  akari 0.7.0') -and ($report -contains '  bridge 1.0.0'))
 Check 'installs the map in Nights' ((Get-FileHash $map).Hash -eq (Get-FileHash "$root\components\moonfall-shrine\files\Moonfall.pak").Hash)
 
 Remove-Item $map
