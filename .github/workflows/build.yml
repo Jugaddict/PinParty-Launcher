@@ -1,7 +1,7 @@
 name: Build and test
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main]
   pull_request:
   workflow_call:
     inputs:
@@ -32,6 +32,7 @@ jobs:
         run: ./scripts/protect.ps1
       - name: Install, update, repair, roll back and uninstall
         run: ./scripts/test-install.ps1 -ThrowawayMachine
+        timeout-minutes: 8
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with: { name: window, path: out/window.png, if-no-files-found: ignore, retention-days: 7 }

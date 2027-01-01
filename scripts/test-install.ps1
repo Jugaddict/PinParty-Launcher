@@ -38,11 +38,15 @@ New-Item 'HKCU:\Software\Valve\Steam' -Force | Out-Null
 Set-ItemProperty 'HKCU:\Software\Valve\Steam' SteamPath "$work\library1".Replace('\', '/')
 $before = Snapshot
 
-# Use a copy marked as downloaded from the internet, which Defender inspects more closely.
+$started = Get-Date
+# Let Defender inspect a copy marked as downloaded from the internet. Windows asks a person before running a marked,
+# unsigned file, and nobody is here to answer, so the steps below run an unmarked copy.
 $setup = Join-Path $work (Get-Item "$root\out\release\PinPartySetup-*.exe").Name
 Copy-Item "$root\out\release\PinPartySetup-*.exe" $setup
-Set-Content $setup -Stream Zone.Identifier "[ZoneTransfer]`r`nZoneId=3"
-$started = Get-Date
+$marked = Join-Path $work 'downloaded.exe'
+Copy-Item $setup $marked
+Set-Content $marked -Stream Zone.Identifier "[ZoneTransfer]`r`nZoneId=3"
+Check 'Defender lets the downloaded installer be opened' ([IO.File]::ReadAllBytes($marked).Length -gt 0)
 Check 'installs without a window or administrator rights' ((Start-Wait $setup '/VERYSILENT', '/NORESTART') -eq 0)
 Check 'creates the desktop shortcut' (Test-Path $desktop)
 Check 'registers pinparty: links' ((Get-ItemProperty $scheme).'(default)' -eq "`"$exe`" `"%1`"")
