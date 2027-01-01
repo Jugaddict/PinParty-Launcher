@@ -6,7 +6,7 @@
 #include <cstring>
 namespace pinparty::balls {
 constexpr unsigned VTABLE=0x688974,TELEPORT=0x492350,SET_RADIUS=0x492530,DRAW_IMAGE=0x51BE40,IMAGE_CTOR=0x525250,NEW=0x634E7A;
-constexpr int LIST=0x770;                                         // board: the balls in play
+constexpr int LIST=0x770,STEPS=0x794;                             // board: the balls in play, physics steps run
 constexpr int KIND=0x10,ID=0xE8,X=0xEC,Y=0xF0,DRAWN_X=0x134,DRAWN_Y=0x138;      // ball
 constexpr int SET_VELOCITY=19,DRAW=25;                            // ball functions
 constexpr int IMAGE_SIZE=0x6C,BITS_CHANGED=25,CREATE=30,GET_BITS=31; // picture

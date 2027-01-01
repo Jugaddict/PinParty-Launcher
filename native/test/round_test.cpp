@@ -68,8 +68,8 @@ int main(){
   CHECK(e.enter(&a,0,true)==3&&e.leave());
   for(int i=0;i<200;i++){auto d=e.drop();CHECK(d.x>=70&&d.x<=580&&d.y-MiniAkari::RADIUS>0&&d.vx*(325-d.x)>=0&&d.vy>0);}
   e.add(&b,4);CHECK(e.is(&b,4)&&!e.is(&b,5)&&!e.is(&a,4)&&!e.is(nullptr,0));
-  CHECK(!e.stuck(&b,4,100,100,1000)&&!e.stuck(&b,4,102,100,5900)&&!e.stuck(&a,4,100,100,9000)); // another ball never shrinks
-  CHECK(!e.stuck(&b,4,110,100,6100)&&!e.stuck(&b,4,110,101,11000)&&e.stuck(&b,4,110,101,11200)&&!e.stuck(&b,4,110,101,20000));
+  CHECK(!e.stuck(&b,4,100,100,0)&&!e.stuck(&b,4,102,100,199)&&!e.stuck(&a,4,100,100,900)); // another ball never shrinks
+  CHECK(!e.stuck(&b,4,110,100,210)&&!e.stuck(&b,4,110,101,409)&&e.stuck(&b,4,110,101,410)&&!e.stuck(&b,4,110,101,2000));
   e.clear();CHECK(!e.is(&b,4)&&e.enter(&a,0,true)==0);}
  {T t;CustomPicker b(t.g);const Character &akari=*find("akari"),&other=*find("sample");
   auto go=[&](int state,int power){t.g.s.state=state;t.g.s.power=power;b.tick(t.g.s,true);};

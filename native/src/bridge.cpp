@@ -62,7 +62,7 @@ void* boardOf(const void* logic){
  if(!readable((void*)layout->app,4))return nullptr;
  Bytes a=*(Bytes*)layout->app;
  Bytes board=readable(a,layout->board+4)?field<Bytes>(a,layout->board):nullptr;
- return readable(board,balls::LIST+8)&&field<void*>(board,layout->logic)==logic?board:nullptr;
+ return readable(board,balls::STEPS+4)&&field<void*>(board,layout->logic)==logic?board:nullptr;
 }
 extern "C" void __cdecl pinpartyGreen(uint32_t* f){
  // edi esi ebp esp ebx edx ecx eax flags | return ball peg id extra
@@ -108,7 +108,7 @@ void freeMinis(){
   void* board=boardOf(mini.owner);void* now[MAX_BALLS];
   int count=board?balls::list(board,now,MAX_BALLS):0;
   for(int i=0;i<count;i++)if(balls::isBall(now[i])&&
-   mini.stuck(now[i],balls::at<int>(now[i],balls::ID),balls::at<float>(now[i],balls::X),balls::at<float>(now[i],balls::Y),GetTickCount()))
+   mini.stuck(now[i],balls::at<int>(now[i],balls::ID),balls::at<float>(now[i],balls::X),balls::at<float>(now[i],balls::Y),balls::at<uint32_t>(board,balls::STEPS)))
    balls::setRadius(now[i],MiniAkari::PLAIN);
  }__except(EXCEPTION_EXECUTE_HANDLER){}
 }

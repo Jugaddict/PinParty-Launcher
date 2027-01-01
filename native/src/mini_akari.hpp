@@ -11,8 +11,8 @@ struct MiniAkari{
  // middle 23 pixels below the picture's top.
  static constexpr float RADIUS=19,PLAIN=6;
  static constexpr int MIDDLE=23;
- static constexpr uint32_t STUCK_MS=5000;
- struct Ball{const void* at=nullptr;int id=0;float x=0,y=0;uint32_t since=0;bool small=false;} minis[MAX];
+ static constexpr uint32_t STUCK_STEPS=200;
+ struct Ball{const void* at=nullptr;int id=0;float x=0,y=0;uint32_t since=0;bool seen=false,small=false;} minis[MAX];
  int next=0;
  uint32_t seed=1;
  void select(const void* logic,uint32_t s=1){*this={};owner=logic;seed=s|1;}
@@ -38,14 +38,15 @@ struct MiniAkari{
   for(auto& m:minis)if(m.at==ball&&m.id==id&&ball)return true;
   return false;
  }
- // True once, when she has hardly moved for a while. She is wider than many gaps between
+ // True once, when she has hardly moved for about two seconds of play. The game's own steps
+ // are counted, so a pause doesn't add to it. She is wider than many gaps between
  // pegs, so she then shrinks to a plain ball's size and falls through.
- bool stuck(const void* ball,int id,float x,float y,uint32_t now){
+ bool stuck(const void* ball,int id,float x,float y,uint32_t step){
   for(auto& m:minis){
    if(m.at!=ball||m.id!=id||!ball||m.small)continue;
    float dx=x-m.x,dy=y-m.y;
-   if(!m.since||dx*dx+dy*dy>16){m.x=x;m.y=y;m.since=now|1;return false;}
-   return m.small=now-m.since>=STUCK_MS;
+   if(!m.seen||dx*dx+dy*dy>16){m.x=x;m.y=y;m.since=step;m.seen=true;return false;}
+   return m.small=step-m.since>=STUCK_STEPS;
   }
   return false;
  }
