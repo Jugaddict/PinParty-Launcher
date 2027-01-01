@@ -19,21 +19,19 @@ namespace PinParty
         static readonly Color Back = Color.FromArgb(28, 20, 61), Card = Color.FromArgb(44, 34, 88), Gold = Color.FromArgb(255, 205, 86);
 
         readonly Companion companion;
-        readonly Updater updater;
+        readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        const string Releases = "https://github.com/Jugaddict/PinParty-Launcher/releases/latest";
         readonly MatchHost match;
         readonly CancellationTokenSource closing = new CancellationTokenSource();
         readonly Dictionary<Edition, Label> cards = new Dictionary<Edition, Label>();
         readonly Label headline = new Label(), message = new Label(), lobby = new Label();
         readonly List<Button> actions = new List<Button>();
-        readonly Button rollback;
         bool busy;
 
         public MainForm(Companion companion, string link)
         {
             this.companion = companion;
-            var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("PinParty/" + companion.Manifest.Version);
-            updater = new Updater(http, Companion.DataFolder, companion.Manifest.Version);
 
             Text = "PinParty " + companion.Manifest.Version;
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -73,8 +71,8 @@ namespace PinParty
             play.BackColor = Gold;
             play.ForeColor = Color.Black;
             Add("Repair", 24, 396, 120, 32, () => Refresh("Checked and repaired."));
-            Add("Check for updates", 152, 396, 170, 32, () => Update(true));
-            rollback = Add("Previous version", 330, 396, 150, 32, RollBack);
+            Add("Check for updates", 152, 396, 170, 32, () => CheckVersion(true));
+            Add("Remove from PC", 330, 396, 150, 32, RemoveAll);
             Add("Help", 488, 396, 88, 32, () => { Open("https://github.com/Jugaddict/PinParty-Launcher#troubleshooting"); return Task.CompletedTask; });
 
             match = new MatchHost(companion, Path.Combine(Companion.AppFolder, "PinPartyBridge.dll"));
@@ -87,13 +85,10 @@ namespace PinParty
         async Task Start(string link)
         {
             _ = Links.Listen(received => OnWindow(() => OnLink(received)), closing.Token);
-            await Task.Run(() => updater.RememberInstalled());
             await Refresh("");
-            // A player arriving from a lobby link should not lose it to a restart, so only tell them.
-            await Update(false, install: link == null);
-            if (IsDisposed) return; // An update is replacing this copy.
             if (link != null) OnLink(link);
             match.Start();
+            await CheckVersion(false);
         }
 
         void OnLink(string link)
@@ -139,40 +134,36 @@ namespace PinParty
             await Refresh("Folder saved.");
         }
 
-        async Task Update(bool manual, bool install = true)
+        /// <summary>Only tells the player. They download and unzip the new version themselves.</summary>
+        async Task CheckVersion(bool manual)
         {
-            Manifest release;
-            try { release = await updater.Check(manual, closing.Token); }
+            string latest;
+            try
+            {
+                var json = await http.GetStringAsync("https://api.github.com/repos/Jugaddict/PinParty-Launcher/releases/latest");
+                latest = System.Text.RegularExpressions.Regex.Match(json, "\"tag_name\"\\s*:\\s*\"v?([^\"]+)\"").Groups[1].Value;
+            }
             catch (Exception e) when (IsExpected(e))
             {
                 if (manual) message.Text = "Could not check for updates. Check your internet connection and try again.";
                 return;
             }
-            if (release == null) { if (manual) message.Text = "You have the latest version."; return; }
-            if (!install || Companion.GameRunning())
+            if (!SemVer.TryParse(latest, out var found) || found.CompareTo(SemVer.Parse(companion.Manifest.Version)) <= 0)
             {
-                message.Text = "PinParty " + release.Version + " is available. Choose Check for updates when you are not playing.";
+                if (manual) message.Text = "You have the latest version.";
                 return;
             }
-            message.Text = "Updating to PinParty " + release.Version + ". It will reopen by itself.";
-            await Launch(await updater.Download(release, closing.Token));
+            message.Text = "PinParty " + latest + " is available. Close Peggle and PinParty, then unzip the new download over this folder.";
+            if (manual) Open(Releases);
         }
 
-        async Task RollBack()
+        async Task RemoveAll()
         {
-            var installer = updater.PreviousInstaller();
-            if (installer == null) { message.Text = "No earlier version is saved on this PC."; return; }
-            if (Companion.GameRunning()) { message.Text = "Close Peggle first."; return; }
-            if (MessageBox.Show(this, "Go back to the previous version? PinParty will not reinstall " + companion.Manifest.Version + " by itself. A lobby may ask you to update before playing.",
+            if (MessageBox.Show(this, "Remove PinParty's maps from your games and disconnect lobby links? Your saves and other mods stay. Afterwards, delete the PinParty folder.",
                 "PinParty", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            updater.SkipCurrentVersion(companion.Manifest.Version);
-            await Launch(installer);
-        }
-
-        async Task Launch(string installer)
-        {
-            await Task.Run(() => Signature.RequireSamePublisher(Application.ExecutablePath, installer));
-            Process.Start(new ProcessStartInfo(installer, "/SILENT /NORESTART /RELAUNCH") { UseShellExecute = false });
+            var left = await Task.Run(() => companion.RemoveAll());
+            LobbyLinks.Remove();
+            MessageBox.Show(this, left.Count == 0 ? "Done. You can delete the PinParty folder now." : "Done, except:\n" + string.Join("\n", left), "PinParty");
             Close();
         }
 
@@ -198,7 +189,6 @@ namespace PinParty
             {
                 busy = false;
                 foreach (var b in actions) b.Enabled = true;
-                rollback.Enabled = updater.PreviousInstaller() != null;
             }
         }
 

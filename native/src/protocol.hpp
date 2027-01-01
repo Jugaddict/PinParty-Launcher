@@ -4,7 +4,7 @@
 #include <cstdint>
 namespace pinparty {
 constexpr uint32_t MAGIC=0x31425050; // "PPB1"
-constexpr uint32_t VERSION=4;
+constexpr uint32_t VERSION=5;
 
 enum class Phase:uint32_t{Idle,Menu,ChooseMap,Loading,Choosing,Verifying,Playing,Finished,Failed};
 enum class Error:uint32_t{
@@ -21,6 +21,7 @@ struct Command{          // written by PinParty.exe
  uint32_t edition;
  int32_t stage,slot;     // -1: the player opens the map by hand
  char character[24];
+ uint32_t manual;        // 1: the player picks the map and character, the bridge only watches
 };
 struct Status{           // written by the bridge
  uint32_t sequence;      // odd while being written
@@ -42,11 +43,11 @@ struct Shared{
  Command command;
  Status status;
  // Counters for the test tool. They only ever rise.
- uint32_t buttonShown,akariChosen,akariActive,greens,guides,akariDropped,akariFailed,guideFailed;
+ uint32_t buttonShown,chosen,active,greens,guides,dropped,customFailed,guideFailed;
  int32_t boardState,basePower,clickX,clickY; // latest readings, for the same tool
  Fault fault;
  uint32_t code[4][12]; // first bytes of DoPowerup, BeginTurn2, the destructor and ActivatePowerup
 };
 #pragma pack(pop)
-static_assert(sizeof(Command)==44&&sizeof(Status)==36&&sizeof(Fault)==148&&sizeof(Shared)==488);
+static_assert(sizeof(Command)==48&&sizeof(Status)==36&&sizeof(Fault)==148&&sizeof(Shared)==492);
 }

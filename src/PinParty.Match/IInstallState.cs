@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 
 namespace PinParty.Match {
-    /// <summary>What the installer knows about this PC. Implemented by PinParty.Core.</summary>
+    /// <summary>What PinParty.Core knows about this PC. Implemented by PinParty.Core.</summary>
     public interface IInstallState {
         string AppVersion { get; }
         /// <summary>Verified folder of "nights" or "deluxe", or null when it is not installed.</summary>

@@ -14,8 +14,8 @@ namespace PinParty.Match {
     /// native/src/protocol.hpp.
     /// </summary>
     public sealed class BridgeLink : IGameLink {
-        const int Size = 488, CommandAt = 20, StatusAt = 64;
-        const uint Magic = 0x31425050, Version = 4;
+        const int Size = 492, CommandAt = 20, StatusAt = 68;
+        const uint Magic = 0x31425050, Version = 5;
         const int GetMessageHook = 3;
         static readonly string[] Phases = { "waiting", "menu", "choose-map", "loading", "choosing", "verifying", "playing", "finished", "failed" };
         static readonly string[] Errors = { null, "unsupported-build", "game-busy", "character-unavailable", "character-unavailable", "character-mismatch",
@@ -88,6 +88,7 @@ namespace PinParty.Match {
                 var name = new byte[24];
                 Encoding.ASCII.GetBytes(r.Character, 0, Math.Min(r.Character.Length, 23), name, 0);
                 view.WriteArray(CommandAt + 20, name, 0, name.Length);
+                view.Write(CommandAt + 44, r.ByHand ? 1u : 0u);
             }
             Thread.MemoryBarrier();
             view.Write(CommandAt, sequence + 2);
@@ -119,26 +120,26 @@ namespace PinParty.Match {
             get { return "stage=" + view.ReadInt32(StatusAt + 24) + " slot=" + view.ReadInt32(StatusAt + 28) + " power=" + view.ReadInt32(StatusAt + 32); }
         }
 
-        /// <summary>Button shown, Akari pressed, active, greens split, guides granted, let go, failed, guide failed.</summary>
-        public int[] Counters { get { var c = new int[8]; view.ReadArray(100, c, 0, 8); return c; } }
+        /// <summary>Characters shown, one pressed, active, greens split, guides granted, let go, failed, guide failed.</summary>
+        public int[] Counters { get { var c = new int[8]; view.ReadArray(104, c, 0, 8); return c; } }
         /// <summary>How many memory errors the game has had since PinParty connected.</summary>
-        public int Faults { get { return view.ReadInt32(148); } }
+        public int Faults { get { return view.ReadInt32(152); } }
         public string FaultDetails {
             get {
-                return "at " + Hex(152, 1) + " access " + Hex(156, 1) + " target " + Hex(160, 1) + Environment.NewLine +
-                    "    eax ebx ecx edx esi edi ebp esp flags: " + Hex(164, 9) + Environment.NewLine +
-                    "    stack: " + Hex(200, 16) + Environment.NewLine + "    code from 8 bytes before: " + Hex(264, 8);
+                return "at " + Hex(156, 1) + " access " + Hex(160, 1) + " target " + Hex(164, 1) + Environment.NewLine +
+                    "    eax ebx ecx edx esi edi ebp esp flags: " + Hex(168, 9) + Environment.NewLine +
+                    "    stack: " + Hex(204, 16) + Environment.NewLine + "    code from 8 bytes before: " + Hex(268, 8);
             }
         }
-        /// <summary>First bytes of the four game functions Akari depends on, to confirm how they take their values.</summary>
-        public string FunctionStart(int index) { return Hex(296 + 48 * index, 12); }
+        /// <summary>First bytes of the four game functions custom characters depend on, to confirm how they take their values.</summary>
+        public string FunctionStart(int index) { return Hex(300 + 48 * index, 12); }
         string Hex(int at, int count) {
             var text = new StringBuilder();
             for (int i = 0; i < count; i++) text.Append(view.ReadUInt32(at + 4 * i).ToString("X8")).Append(' ');
             return text.ToString().TrimEnd();
         }
         /// <summary>Board state, the original character's power, and the last click in the picker.</summary>
-        public string Readings { get { var r = new int[4]; view.ReadArray(132, r, 0, 4); return "state " + r[0] + ", power " + r[1] + ", click " + r[2] + "," + r[3]; } }
+        public string Readings { get { var r = new int[4]; view.ReadArray(136, r, 0, 4); return "state " + r[0] + ", power " + r[1] + ", click " + r[2] + "," + r[3]; } }
 
         public void Dispose() { view.Dispose(); file.Dispose(); }
 

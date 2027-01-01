@@ -1,6 +1,6 @@
 // Tests the round rules with a scripted game. No Windows or Peggle needed.
 #include "round.hpp"
-#include "akari_button.hpp"
+#include "picker.hpp"
 #include "lunar_echo.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -15,8 +15,8 @@ struct Fake:Game{
  void openBoard(int a,int b)override{opened=a*5+b;}
  void clickTile(int t)override{tile=t;}
  void clickPlay()override{plays++;}
- bool enable(Ability,const void* l)override{if(abilityLoads)akari=l;return abilityLoads;}
- void disable()override{akari=nullptr;}
+ bool enable(const Character& c,const void* l)override{if(abilityLoads){akari=l;s.custom=&c;}return abilityLoads;}
+ void disable()override{akari=nullptr;s.custom=nullptr;}
 };
 struct T{
  Fake g;Round r{g};uint32_t now=1000;int board=0,logic=0;
@@ -67,12 +67,34 @@ int main(){
   CHECK(e.green(&a,0,true)==3&&!e.nextTurn(&a,2)&&e.green(&a,0,true)==3&&!e.nextTurn(&a,3)&&e.nextTurn(&a,1)&&!e.nextTurn(&a,1));
   e.green(&a,0,true);CHECK(!e.nextTurn(&a,1)&&!e.nextTurn(&a,2)&&!e.nextTurn(&a,5)&&!e.nextTurn(&a,1));
   e.green(&a,0,true);CHECK(!e.nextTurn(&b,2)&&!e.nextTurn(&a,2)&&!e.nextTurn(&a,1));}
-{T t;AkariButton b(t.g);auto go=[&](int state,int power){t.g.s.state=state;t.g.s.power=power;b.tick(t.g.s,true);};
-  b.press();CHECK(!b.chosen);t.picker(2,3);go(9,0);CHECK(b.visible);b.press();CHECK(b.chosen&&t.g.tile==0);
-  b.press();b.pickerClicked(474,536);go(9,0);CHECK(b.chosen); // repeated clicks and Play keep her
-  go(8,Pyramid);CHECK(!b.visible&&t.g.akari==&t.logic); // any original underneath
-  go(9,0);CHECK(!t.g.akari&&!b.chosen);b.press();b.pickerClicked(260,231);CHECK(!b.chosen);go(1,Pyramid);CHECK(!t.g.akari);
-  t.g.abilityLoads=false;go(9,0);b.press();go(1,1);CHECK(b.failed&&!b.chosen);
-  go(9,0);b.tick(t.g.s,false);CHECK(!b.visible);t.g.n=false;go(9,0);CHECK(!b.visible);}
- std::puts("PASS round rules, characters, custom map, scores, Lunar Echo, Akari button");
+ {T t;CustomPicker b(t.g);const Character &akari=*find("akari"),&other=*find("sample");
+  auto go=[&](int state,int power){t.g.s.state=state;t.g.s.power=power;b.tick(t.g.s,true);};
+  b.press(akari);CHECK(!b.chosen);t.picker(2,3);go(9,0);CHECK(b.visible);b.press(akari);CHECK(b.chosen&&t.g.tile==0);
+  b.press(akari);b.pickerClicked(474,536);go(9,0);CHECK(b.chosen==&akari); // repeated clicks and Play keep her
+  b.press(*find("kat"));CHECK(b.chosen==&akari);b.press(other);CHECK(b.chosen==&other);
+  go(8,Pyramid);CHECK(!b.visible&&t.g.akari==&t.logic&&t.g.s.custom==&other); // any original underneath
+  go(9,0);CHECK(!t.g.akari&&!b.chosen);b.press(akari);b.pickerClicked(260,231);CHECK(!b.chosen);go(1,Pyramid);CHECK(!t.g.akari);
+  t.g.abilityLoads=false;go(9,0);b.press(akari);go(1,1);CHECK(b.failed==&akari&&!b.chosen);go(9,0);b.press(akari);CHECK(!b.failed);
+  t.g.abilityLoads=true;go(1,1);CHECK(t.g.akari);b.tick(t.g.s,false);CHECK(!b.visible&&!t.g.akari);t.g.n=false;go(9,0);CHECK(!b.visible);
+  Place a=customPlace(0),c=customPlace(1),d=customPlace(MAX_CUSTOM-1);CHECK(a.x==332&&a.y==519&&c.x==188&&c.y==519&&d.y==159);}
+ // By hand: the player opens the map and chooses, with no time limit. Nothing is clicked for them.
+ {T t;CustomPicker b(t.g);auto run=[&](int ms){for(int i=0;i<ms;i+=100){b.tick(t.g.s,true);t.run(100);}};
+  auto begin=[&](const char* who,int stage=2){t.r.start(9,Edition::Nights,stage,stage<0?-1:3,who,t.now,true);};
+  begin("akari");run(400000);CHECK(t.r.phase==Phase::ChooseMap&&t.g.opened==-1);
+  t.picker(4,1);run(500);CHECK(t.r.phase==Phase::ChooseMap);t.g.s={};run(500);
+  t.picker(2,3);run(300000);CHECK(t.r.phase==Phase::Choosing&&t.g.tile==-1&&!t.g.plays&&!t.r.automatic());
+  t.g.s={};run(200);CHECK(t.r.phase==Phase::ChooseMap&&t.r.error==Error::None); // backed out
+  t.picker(2,3);run(200);t.g.s.state=1;t.g.s.power=SuperGuide;run(2500); // Bjorn instead of Akari
+  CHECK(t.r.phase==Phase::ChooseMap&&t.r.error==Error::CharacterMismatch&&t.r.score==-1);
+  t.g.s.state=9;t.g.s.power=0;run(200);b.press(*find("sample"));t.g.s.state=1;t.g.s.power=1;run(2500);CHECK(t.r.error==Error::CharacterMismatch);
+  t.g.s.state=9;t.g.s.power=0;run(200);b.press(*find("akari"));t.g.s.state=1;run(1000);
+  CHECK(t.r.phase==Phase::Playing&&t.r.flags==(CONFIRMED_MAP|CONFIRMED_CHARACTER)&&t.r.score==0&&t.r.error==Error::None);
+  t.g.s.score=4000;run(500);CHECK(t.r.score==4000);t.r.stop();CHECK(t.g.akari); // she stays hers to play
+  begin("kat");t.g.s.state=9;t.g.s.score=0;t.g.s.power=0;run(200);b.press(*find("akari"));t.g.s.state=1;t.g.s.power=Pyramid;run(2500);
+  CHECK(t.r.error==Error::CharacterMismatch); // Kat underneath Akari is not Kat
+  t.g.s.state=9;t.g.s.power=0;run(200);t.g.s.state=1;t.g.s.power=Pyramid;run(1000);CHECK(t.r.phase==Phase::Playing);
+  t.g.s.state=9;run(100);t.g.s={};run(100);CHECK(t.r.error==Error::BoardClosed);
+  begin("kat",-1);t.picker(3,1);run(300);CHECK(t.r.phase==Phase::ChooseMap);t.picker(12,0);run(300);CHECK(t.r.phase==Phase::Choosing);
+  t.g.s={};run(200);t.picker(13,2);run(300);CHECK(t.r.phase==Phase::Choosing);}
+ std::puts("PASS round rules, characters, custom map, scores, Lunar Echo, custom characters by hand");
 }

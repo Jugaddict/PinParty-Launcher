@@ -11,7 +11,7 @@
 #include <initializer_list>
 #include "MinHook.h"
 #include "round.hpp"
-#include "akari_button.hpp"
+#include "picker.hpp"
 #include "lunar_echo.hpp"
 using namespace pinparty;
 namespace {
@@ -44,14 +44,15 @@ constexpr DWORD READ=CODE|PAGE_READONLY|PAGE_READWRITE|PAGE_WRITECOPY;
 bool readable(const void* at,size_t size){return allows(at,size,READ);}
 template<class T> T& field(const void* base,int offset){return *reinterpret_cast<T*>(Bytes(base)+offset);}
 
-// ---- Akari ---------------------------------------------------------------
-// One function is hooked, the first time Akari is chosen. Peggle Nights was built
+// ---- Custom abilities ---------------------------------------------------------------
+// One function is hooked, the first time a custom character is played. Peggle Nights was built
 // with optimisations that pass values in registers a normal C++ function may
 // overwrite, so the hook saves every register, edits only the power id on the
 // stack and then jumps to the original.
 constexpr unsigned POWER=0x46E9C0,TURN=0x46B950,CLOSE=0x466E80,GUIDE=0x46AA40;
 void* originalPower=nullptr;
 LunarEcho echo;
+const Character* playing=nullptr; // the custom character whose ability is on
 extern "C" void __cdecl pinpartyGreen(uint32_t* f){
  // edi esi ebp esp ebx edx ecx eax flags | return ball peg id extra
  int id=int(f[12]),result=echo.green((void*)f[6],id,f[10]&&f[11]);
@@ -76,7 +77,7 @@ __attribute__((naked)) void onPower(){
  asm("pushfl;pushal;cld;pushl %%esp;call _pinpartyGreen;addl $4,%%esp;popal;popfl;jmp *%0"::"m"(originalPower));
 }
 #endif
-bool hookAkari(){
+bool hookPower(){
  static int state=0; // 0 untried, 1 ready, -1 unavailable
  if(state)return state>0;
  state=-1;
@@ -142,7 +143,7 @@ struct Peggle:Game{
   if(!readable(board,layout->logic+4))return s;
   Bytes logic=field<Bytes>(board,layout->logic);
   if(!readable(logic,nights()?0x25c:0x188))return s;
-  s.board=board;s.logic=logic;
+  s.board=board;s.logic=logic;s.custom=playing;
   s.mode=field<int>(a,layout->mode);
   s.stage=field<int>(a,layout->mode+4);
   s.slot=field<int>(a,layout->mode+8);
@@ -196,20 +197,28 @@ struct Peggle:Game{
  }
  void clickTile(int tile)override{click(260+72*(tile%2),159+72*(tile/2));}
  void clickPlay()override{click(layout->playX,layout->playY);}
- bool enable(Ability ability,const void* logic)override{
-  if(ability!=Ability::LunarEcho||!nights()||!hookAkari())return false;
-  echo.select(logic);shared->akariActive++;return true;
+ bool enable(const Character& c,const void* logic)override{
+  disable();
+  if(!nights()||!hookPower())return false;
+  switch(c.ability){
+   case Ability::LunarEcho:echo.select(logic);break;
+   default:return false;
+  }
+  playing=&c;shared->active++;return true;
  }
- void disable()override{echo.clear();}
+ void disable()override{echo.clear();playing=nullptr;}
 } game;
 Round current(game);
 
-// ---- Akari's button --------------------------------------------------------
-// Sits in the twelfth, empty place of the game's two-column picker.
-AkariButton button(game);
-HWND tileWindow=nullptr,bannerWindow=nullptr;
+// ---- Custom characters in the select screen --------------------------------
+// Each gets a small window over the game's picker, which has no room to add more.
+CustomPicker picker(game);
+struct Tile{const Character* who;HWND window;} tiles[MAX_CUSTOM]{};
+int tileCount=0;
+HWND bannerWindow=nullptr;
+const Character *drawnChoice=nullptr,*drawnFailure=nullptr;
 bool addedClip=false;
-constexpr COLORREF SELECTED=RGB(60,255,170);
+constexpr COLORREF SELECTED=RGB(60,255,170),PROBLEM=RGB(255,150,120);
 void label(HDC dc,RECT r,const wchar_t* text,int height){
  HFONT font=CreateFontW(-height*3/4,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Arial Narrow");
  HGDIOBJ old=SelectObject(dc,font);
@@ -221,83 +230,96 @@ LRESULT CALLBACK bannerProc(HWND w,UINT m,WPARAM a,LPARAM l){
  if(m==WM_PAINT){
   PAINTSTRUCT p;HDC dc=BeginPaint(w,&p);
   RECT r;GetClientRect(w,&r);
-  HBRUSH back=CreateSolidBrush(SELECTED);FillRect(dc,&r,back);DeleteObject(back);
-  label(dc,r,L"AKARI SELECTED  -  press Play",r.bottom-6);
+  HBRUSH back=CreateSolidBrush(drawnFailure?PROBLEM:SELECTED);FillRect(dc,&r,back);DeleteObject(back);
+  wchar_t text[64]=L"";
+  if(drawnFailure)swprintf(text,64,L"%ls COULD NOT LOAD  -  restart the level",drawnFailure->name);
+  else if(drawnChoice)swprintf(text,64,L"%ls SELECTED  -  press Play",drawnChoice->name);
+  label(dc,r,text,r.bottom-6);
   EndPaint(w,&p);return 0;
  }
  return DefWindowProcW(w,m,a,l);
 }
-// Watches the player's own clicks, to let Akari go when they pick someone else.
+// Watches the player's own clicks, to let a custom character go when they pick an original.
 WNDPROC gameProc=nullptr;
 bool gameUnicode=false;
 LRESULT CALLBACK watchClicks(HWND w,UINT m,WPARAM a,LPARAM l){
- if(m==WM_LBUTTONUP&&!ownClick&&button.visible){
+ if(m==WM_LBUTTONUP&&!ownClick&&picker.visible){
   RECT r{};GetClientRect(w,&r);
   if(r.right&&r.bottom){
    int x=short(LOWORD(l))*800/r.right,y=short(HIWORD(l))*600/r.bottom;
    shared->clickX=x;shared->clickY=y;
-   bool had=button.chosen;
-   button.pickerClicked(x,y);
-   if(had&&!button.chosen)shared->akariDropped++;
+   bool had=picker.chosen!=nullptr;
+   picker.pickerClicked(x,y);
+   if(had&&!picker.chosen)shared->dropped++;
   }
  }
  return gameUnicode?CallWindowProcW(gameProc,w,m,a,l):CallWindowProcA(gameProc,w,m,a,l);
 }
 LRESULT CALLBACK tileProc(HWND w,UINT m,WPARAM a,LPARAM l){
- if(m==WM_LBUTTONUP){button.press();shared->akariChosen++;return 0;}
+ const Character* who=(const Character*)GetWindowLongW(w,GWL_USERDATA);
+ if(!who)return DefWindowProcW(w,m,a,l);
+ if(m==WM_LBUTTONUP){picker.press(*who);shared->chosen++;return 0;}
  if(m==WM_ERASEBKGND)return 1;
  if(m==WM_PAINT){
+  bool chosen=picker.chosen==who;
   PAINTSTRUCT p;HDC dc=BeginPaint(w,&p);
   RECT r;GetClientRect(w,&r);
-  static HBITMAP art=LoadBitmapW(self,MAKEINTRESOURCEW(101));
+  HBITMAP art=LoadBitmapW(self,MAKEINTRESOURCEW(who->art));
   HDC from=CreateCompatibleDC(dc);HGDIOBJ old=SelectObject(from,art);
   SetStretchBltMode(dc,HALFTONE);SetBrushOrgEx(dc,0,0,nullptr);
   StretchBlt(dc,0,0,r.right,r.bottom,from,0,0,96,96,SRCCOPY);
-  SelectObject(from,old);DeleteDC(from);
-  HBRUSH edge=CreateSolidBrush(button.chosen?SELECTED:RGB(70,60,130));
-  if(button.chosen){
+  SelectObject(from,old);DeleteDC(from);DeleteObject(art);
+  HBRUSH edge=CreateSolidBrush(chosen?SELECTED:RGB(70,60,130));
+  if(chosen){
    RECT bar=r;bar.top=r.bottom*7/10;
    FillRect(dc,&bar,edge);label(dc,bar,L"SELECTED",bar.bottom-bar.top-4);
   }
-  for(int i=0;i<(button.chosen?5:2);i++){FrameRect(dc,&r,edge);InflateRect(&r,-1,-1);}
+  for(int i=0;i<(chosen?5:2);i++){FrameRect(dc,&r,edge);InflateRect(&r,-1,-1);}
   DeleteObject(edge);EndPaint(w,&p);return 0;
  }
  return DefWindowProcW(w,m,a,l);
 }
-void showBanner(bool on){
- if(on==(bannerWindow!=nullptr))return;
- if(tileWindow)InvalidateRect(tileWindow,nullptr,FALSE);
- if(!on){DestroyWindow(bannerWindow);bannerWindow=nullptr;return;}
- static ATOM kind=0;
- if(!kind){
-  WNDCLASSW c{};c.lpfnWndProc=bannerProc;c.hInstance=self;c.lpszClassName=L"PinParty.Banner";
-  kind=RegisterClassW(&c);
- }
- RECT r{};GetClientRect(window,&r);
- bannerWindow=CreateWindowW(L"PinParty.Banner",L"Akari selected",WS_CHILD|WS_VISIBLE,
-  250*r.right/800,6*r.bottom/600,300*r.right/800,32*r.bottom/600,window,nullptr,self,nullptr);
+ATOM windowClass(const wchar_t* name,WNDPROC proc,LPCWSTR cursor){
+ WNDCLASSW c{};c.lpfnWndProc=proc;c.hInstance=self;c.lpszClassName=name;c.hCursor=LoadCursorW(nullptr,cursor);
+ return RegisterClassW(&c);
 }
-void showButton(){
- showBanner(button.visible&&button.chosen);
- if(button.visible==(tileWindow!=nullptr))return;
- if(!button.visible){
-  DestroyWindow(tileWindow);tileWindow=nullptr;
-  if(addedClip)SetWindowLongW(window,GWL_STYLE,GetWindowLongW(window,GWL_STYLE)&~WS_CLIPCHILDREN);
-  addedClip=false;return;
- }
- static ATOM kind=0;
- if(!kind){
-  WNDCLASSW c{};c.lpfnWndProc=tileProc;c.hInstance=self;c.lpszClassName=L"PinParty.Akari";
-  c.hCursor=LoadCursorW(nullptr,(LPCWSTR)IDC_HAND);kind=RegisterClassW(&c);
- }
+void showBanner(){
+ const Character *choice=picker.visible?picker.chosen:nullptr,*failure=picker.failed;
+ if(choice==drawnChoice&&failure==drawnFailure)return;
+ drawnChoice=choice;drawnFailure=failure;
+ for(int i=0;i<tileCount;i++)InvalidateRect(tiles[i].window,nullptr,FALSE);
+ if(!choice&&!failure){if(bannerWindow)DestroyWindow(bannerWindow);bannerWindow=nullptr;return;}
+ if(bannerWindow){InvalidateRect(bannerWindow,nullptr,FALSE);return;}
+ static ATOM kind=windowClass(L"PinParty.Banner",bannerProc,(LPCWSTR)IDC_ARROW);(void)kind;
  RECT r{};GetClientRect(window,&r);
- int wide=64*r.right/800,high=64*r.bottom/600;
- tileWindow=CreateWindowW(L"PinParty.Akari",L"Akari",WS_CHILD|WS_VISIBLE,
-  332*r.right/800-wide/2,519*r.bottom/600-high/2,wide,high,window,nullptr,self,nullptr);
+ bannerWindow=CreateWindowW(L"PinParty.Banner",L"PinParty",WS_CHILD|WS_VISIBLE,
+  220*r.right/800,6*r.bottom/600,360*r.right/800,32*r.bottom/600,window,nullptr,self,nullptr);
+}
+void showPicker(){
+ if(picker.visible&&!tileCount){
+  static ATOM kind=windowClass(L"PinParty.Character",tileProc,(LPCWSTR)IDC_HAND);(void)kind;
+  RECT r{};GetClientRect(window,&r);
+  int wide=64*r.right/800,high=64*r.bottom/600,place=0;
+  for(auto& c:CHARACTERS){
+   if(!c.custom()||place==MAX_CUSTOM)continue;
+   Place at=customPlace(place++);
+   HWND w=CreateWindowW(L"PinParty.Character",c.name,WS_CHILD,
+    at.x*r.right/800-wide/2,at.y*r.bottom/600-high/2,wide,high,window,nullptr,self,nullptr);
+   if(!w)continue;
+   SetWindowLongW(w,GWL_USERDATA,(LONG)&c);ShowWindow(w,SW_SHOWNA);
+   tiles[tileCount++]={&c,w};
+  }
+  if(tileCount)shared->buttonShown++;
+ }else if(!picker.visible&&tileCount){
+  for(int i=0;i<tileCount;i++)DestroyWindow(tiles[i].window);
+  tileCount=0;
+ }
+ showBanner();
+ // Stops the game from drawing over these windows while they are up.
+ bool up=tileCount||bannerWindow;
  LONG style=GetWindowLongW(window,GWL_STYLE);
- // Stops the game from drawing over the button while it is up.
- if(tileWindow)shared->buttonShown++;
- if(tileWindow&&!(style&WS_CLIPCHILDREN)){SetWindowLongW(window,GWL_STYLE,style|WS_CLIPCHILDREN);addedClip=true;}
+ if(up&&!(style&WS_CLIPCHILDREN)){SetWindowLongW(window,GWL_STYLE,style|WS_CLIPCHILDREN);addedClip=true;}
+ if(!up&&addedClip){SetWindowLongW(window,GWL_STYLE,style&~WS_CLIPCHILDREN);addedClip=false;}
 }
 
 // ---- Link to PinParty.exe ------------------------------------------------
@@ -315,7 +337,7 @@ void receive(uint32_t now){
  handled=before;
  c.character[sizeof c.character-1]=0;
  if(!c.round)current.stop();
- else if(c.round!=current.id)current.start(c.round,Edition(c.edition),c.stage,c.slot,c.character,now);
+ else if(c.round!=current.id)current.start(c.round,Edition(c.edition),c.stage,c.slot,c.character,now,c.manual!=0);
 }
 void publish(){
  Status s=shared->status,next=s;
@@ -333,12 +355,16 @@ void publish(){
 }
 void step(){
  uint32_t now=GetTickCount();
- receive(now);current.tick(now);
+ receive(now);
+ // A round that chooses for the player owns the select screen. Otherwise the player does.
  Snapshot s=game.read();
- bool failed=button.failed;
- button.tick(s,!current.active()&&now-beatAt<15000);showButton();
+ bool failed=picker.failed!=nullptr;
+ if(!current.automatic())picker.tick(s,now-beatAt<15000||playing);
+ else picker.hide();
+ showPicker();
+ current.tick(now);
  grantGuide(s);
- if(button.failed&&!failed)shared->akariFailed++;
+ if(picker.failed&&!failed)shared->customFailed++;
  shared->boardState=s.board?s.state:-1;shared->basePower=s.power;
  publish();
 }

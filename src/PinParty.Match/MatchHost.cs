@@ -125,7 +125,7 @@ namespace PinParty.Match {
                 { "round", runner.Round.Id }, { "seq", seq }, { "phase", s.Phase }, { "final", s.Final },
                 { "map", s.MapConfirmed ? runner.Round.MapId : null }, { "character", s.CharacterConfirmed ? runner.Round.Character : null }
             };
-            if (s.Error != null) status["error"] = s.Error;
+            if (s.Phase == "failed" && s.Error != null) status["error"] = s.Error;
             if (s.Score != null) status["score"] = s.Score;
             if (s.Experimental) status["experimental"] = true;
             return status;
@@ -139,16 +139,20 @@ namespace PinParty.Match {
             var map = (Dictionary<string, object>)round["map"];
             runner.Assign(new RoundAssignment {
                 Id = Text(round, "id"), Game = Text(round, "game"), Character = Text(round, "character"), MapId = Text(map, "id"),
+                MapName = Name(map, "name"), CharacterName = Name(round, "characterName"),
                 Stage = map.ContainsKey("stage") ? Convert.ToInt32(map["stage"]) : -1,
                 Slot = map.ContainsKey("slot") ? Convert.ToInt32(map["slot"]) : -1
             });
-            Show(Describe(runner.Status));
+            Show(Describe(runner.Round, runner.Status));
         }
 
-        static string Describe(RoundStatus s) {
+        static string Describe(RoundAssignment r, RoundStatus s) {
+            string map = r.MapName ?? "the agreed map", who = r.CharacterName ?? "your character";
             switch (s.Phase) {
                 case "menu": return "Return to the main menu. PinParty opens the map from there.";
-                case "choose-map": return "Open the agreed map in Quick Play. PinParty picks your character.";
+                case "waiting": return "Open " + (r.Game == "nights" ? "Peggle Nights" : "Peggle Deluxe") + " from Steam.";
+                case "choose-map": return (s.Error == "character-mismatch" ? "That wasn't " + who + ". Open " : "In Quick Play, open ") + map + (s.Error == "character-mismatch" ? " again and choose " : " and choose ") + who + ".";
+                case "choosing": return "Choose " + who + ", then press Play.";
                 case "playing": return "Playing. Score " + (s.Score ?? 0).ToString("N0") + ".";
                 case "finished": return "Finished with " + (s.Score ?? 0).ToString("N0") + ".";
                 case "failed": return "This round could not be tracked (" + s.Error + ").";
@@ -159,6 +163,10 @@ namespace PinParty.Match {
         void Show(string line) {
             if (line == shown) return;
             shown = line; StatusChanged?.Invoke(line);
+        }
+        static string Name(Dictionary<string, object> from, string key) {
+            object value;
+            return from.TryGetValue(key, out value) ? value as string : null;
         }
         static string Text(Dictionary<string, object> from, string key) {
             object value;

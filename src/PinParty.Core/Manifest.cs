@@ -35,15 +35,7 @@ namespace PinParty.Core
         [DataMember(Name = "files")] public List<ComponentFile> Files;
     }
 
-    [DataContract]
-    public sealed class InstallerAsset
-    {
-        [DataMember(Name = "name")] public string Name;
-        [DataMember(Name = "sha256")] public string Sha256;
-        [DataMember(Name = "size")] public long Size;
-    }
-
-    /// <summary>content.json ships with the app. release.json adds the installer entry and is published with the release.</summary>
+    /// <summary>content.json ships with the app.</summary>
     [DataContract]
     public sealed class Manifest
     {
@@ -51,13 +43,11 @@ namespace PinParty.Core
         [DataMember(Name = "version")] public string Version;
         [DataMember(Name = "minVersion")] public string MinVersion;
         [DataMember(Name = "components")] public List<Component> Components;
-        [DataMember(Name = "installer", EmitDefaultValue = false)] public InstallerAsset Installer;
 
         static readonly Regex Id = new Regex(@"^[a-z0-9]+(-[a-z0-9]+)*\z");
         // Game files are limited to level packs. No release can write anything else into a game folder.
         static readonly Regex GamePath = new Regex(@"^levelpacks/[A-Za-z0-9][A-Za-z0-9 _-]*\.pak\z");
         static readonly Regex AppPath = new Regex(@"^[A-Za-z0-9][A-Za-z0-9._-]*\z");
-        static readonly Regex InstallerName = new Regex(@"^PinPartySetup-[0-9A-Za-z.-]+\.exe\z");
 
         public static Manifest Parse(string json)
         {
@@ -92,8 +82,6 @@ namespace PinParty.Core
             }
             foreach (var c in Components)
                 Require(c.Requires.All(r => Components.Any(o => o.Id == r && c.Editions.All(o.Editions.Contains))), c.Id + ": missing dependency.");
-            if (Installer != null)
-                Require(Installer.Name != null && InstallerName.IsMatch(Installer.Name) && Hashes.IsValid(Installer.Sha256) && Installer.Size > 0, "Invalid installer entry.");
         }
 
         static void Require(bool ok, string message) { if (!ok) throw new InvalidDataException(message); }

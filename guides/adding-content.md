@@ -1,6 +1,6 @@
 # Add a character or map
 
-Every piece of content is a folder in `components/`. PinParty installs what is listed there and tells the lobby which versions each player has. You don't need to change the installer.
+Every piece of content is a folder in `components/`. PinParty installs what is listed there and tells the lobby which versions each player has. A map needs no change to the app.
 
 ## A map
 
@@ -16,16 +16,16 @@ Every piece of content is a folder in `components/`. PinParty installs what is l
 | `editions` | `nights`, `deluxe` or both. List only games you have tested. |
 | `requires` | Ids of other components this one needs. |
 | `files[].path` | Where it goes in the game folder. Only `levelpacks/<name>.pak` is allowed. |
-| `files[].previous` | SHA-256 of older copies that came from another installer and may be replaced. Leave it empty for new maps. |
+| `files[].previous` | SHA-256 of older copies and may be replaced. Leave it empty for new maps. |
 
 The build works out the file hashes, so you never type them.
 
 ## A character
 
-A character's abilities are code in the game integration (`native/`), so a new one needs both a change there and a `component.json` with `"kind": "character"` and the integration listed in `requires`. A character is only offered as ready when the integration it needs is installed and unchanged.
+A character's picture and abilities are part of the game integration (`native/`), so a new one needs both [a change there](../native/README.md#adding-a-character) and a `component.json` with `"kind": "character"` and the integration listed in `requires`. A character is only offered as ready when the integration it needs is installed and unchanged.
 
 ## Then
 
 1. Add the same id and version to the website's registry in the PinParty repository.
 2. Test it in the real game, for each edition you listed.
-3. [Publish a release](releasing.md) here first, and publish the website change after it, so players can update before the lobby asks for the new version.
+3. Publish the new download here first, and publish the website change after it, so players can update before the lobby asks for the new version.

@@ -18,16 +18,15 @@ namespace PinParty
             if (args.Length == 1 && args[0] == "--remove-content") return RemoveContent();
 
             string link = args.Length == 1 && Links.IsLink(args[0]) ? args[0] : null;
-            // The setup program waits for this mutex before replacing files.
             using (var mutex = new Mutex(true, @"Local\PinPartyCompanion", out bool first))
             {
                 if (!first) { Links.Send(link); return 0; }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                try { Application.Run(new MainForm(new Companion(), link)); }
+                try { LobbyLinks.Register(); Application.Run(new MainForm(new Companion(), link)); }
                 catch (Exception e) when (Errors.IsFileProblem(e))
                 {
-                    MessageBox.Show("PinParty could not start: " + e.Message + "\n\nRun the PinParty installer again to repair it.", "PinParty", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("PinParty could not start: " + e.Message + "\n\nUnzip the whole PinParty download into a folder and run it from there.", "PinParty", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return 1;
                 }
                 return 0;
@@ -54,6 +53,7 @@ namespace PinParty
             try
             {
                 var left = new Companion().RemoveAll();
+                LobbyLinks.Remove();
                 if (left.Count > 0) File.WriteAllLines(Path.Combine(Companion.DataFolder, "left-in-place.txt"), left);
                 return 0;
             }

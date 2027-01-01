@@ -12,6 +12,9 @@ struct Character{
  int deluxeTile,nightsTile; // position in the game's own picker, -1 if absent
  int power;                 // power the game reports once this tile is chosen
  Ability ability;
+ const wchar_t* name=nullptr; // custom characters only: the name on the banner
+ int art=0;                   // and their 96 by 96 picture in bridge.rc
+ bool custom()const{return ability!=Ability::Native;}
 };
 constexpr Character CHARACTERS[]={
  {"bjorn",0,0,SuperGuide,Ability::Native},
@@ -25,9 +28,12 @@ constexpr Character CHARACTERS[]={
  {"cinderbottom",8,7,FireBall,Ability::Native},
  {"hu",9,9,ZenShot,Ability::Native},
  {"marina",-1,10,Electrobolt,Ability::Native},
- // Akari presses Bjorn's tile, which every profile has, so that the game has a
- // character to draw. Her ability works whichever original is underneath.
- {"akari",-1,0,SuperGuide,Ability::LunarEcho},
+ // Custom characters press Bjorn's tile, which every profile has, so that the game
+ // has a character to draw. Their ability works whichever original is underneath.
+ {"akari",-1,0,SuperGuide,Ability::LunarEcho,L"AKARI",101},
+#ifdef PINPARTY_SAMPLE // a second one, to test the select screen with several
+ {"sample",-1,0,SuperGuide,Ability::LunarEcho,L"SAMPLE",101},
+#endif
 };
 inline const Character* find(const char* id){
  for(auto& c:CHARACTERS)if(!std::strcmp(c.id,id))return &c;

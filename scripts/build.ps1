@@ -1,4 +1,4 @@
-# Builds the installer and release files into out/release. Runs on Windows with .NET SDK 8+, Visual Studio C++ tools, Node.js and Inno Setup 6.
+# Builds the PinParty folder in out/app and the download in out/release. Runs on Windows with .NET SDK 8+, Visual Studio C++ tools and Node.js.
 param([string]$Version)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -16,17 +16,11 @@ Copy-Item native/out/PinPartyBridge.dll $app
 Run { node scripts/build-content.mjs $Version $app }
 Move-Item out/content "$app\content"
 Move-Item out/content.json $app
-Copy-Item installer/NOTICES.txt $app
+Copy-Item NOTICES.txt, START-HERE.txt $app
 
-$iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-Run { & $iscc /Qp "/DVersion=$Version" installer/PinParty.iss }
-
-# release.json is content.json plus the installer's hash. Installed copies read it to find updates.
-$setup = Get-Item "out/release/PinPartySetup-$Version.exe"
-$release = Get-Content "$app\content.json" -Raw | ConvertFrom-Json
-$hash = (Get-FileHash $setup).Hash.ToLower()
-$release | Add-Member installer ([ordered]@{ name = $setup.Name; sha256 = $hash; size = $setup.Length })
-[IO.File]::WriteAllText("$root\out\release\release.json", ($release | ConvertTo-Json -Depth 8))
-[IO.File]::WriteAllText("$root\out\release\SHA256SUMS.txt", "$hash  $($setup.Name)`n")
+New-Item -ItemType Directory out\release | Out-Null
+Compress-Archive "$app\*" "out\release\PinParty-$Version.zip"
+$hash = (Get-FileHash "out\release\PinParty-$Version.zip").Hash.ToLower()
+[IO.File]::WriteAllText("$root\out\release\SHA256SUMS.txt", "$hash  PinParty-$Version.zip`n")
 Get-ChildItem -Recurse -File $app | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_).Hash.ToLower(), $_.FullName.Substring($app.Length + 1) }
 Get-Content out/release/SHA256SUMS.txt

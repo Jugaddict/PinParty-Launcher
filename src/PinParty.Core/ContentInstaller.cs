@@ -101,7 +101,7 @@ namespace PinParty.Core
                 return;
             }
             if (!File.Exists(source) || Hashes.OfFile(source) != file.Sha256)
-                throw new IOException("PinParty's own copy is damaged. Run the PinParty installer again.");
+                throw new IOException("PinParty's own copy is damaged. Download PinParty again.");
             if (current != null && !(owned != null && owned.Sha256 == current) && !file.Previous.Contains(current))
                 throw new IOException("A different file with this name is already there, so it was left alone. Move it elsewhere and choose Repair.");
 

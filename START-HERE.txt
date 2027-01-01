@@ -1,0 +1,14 @@
+PINPARTY
+
+1. Unzip this whole folder somewhere permanent, such as Documents.
+2. Close Peggle, then open PinParty.exe. It finds your Steam games and adds
+   PinParty's map to Peggle Nights.
+3. When it says "You're ready to play", choose Open PinParty.
+4. In the lobby, choose Connect companion. Keep PinParty open while you play.
+5. Start Peggle from Steam. In Peggle Nights, Akari is in the character menu.
+
+PinParty is unsigned, so Windows may warn about an unknown publisher. If your
+antivirus names a threat, stop, leave the file quarantined and report the name.
+
+New version: close Peggle and PinParty, then unzip it over this folder.
+Remove it: choose "Remove from PC" in PinParty, then delete this folder.

@@ -6,6 +6,10 @@ namespace PinParty.Match {
         public string Id, Game, MapId, Character;
         /// <summary>Zero-based position of a built-in map, or -1 when the player opens the map by hand.</summary>
         public int Stage = -1, Slot = -1;
+        /// <summary>The player opens the map and picks the character. PinParty only watches.</summary>
+        public bool ByHand;
+        /// <summary>Names to show the player.</summary>
+        public string MapName, CharacterName;
     }
 
     /// <summary>What the website is told about the current round.</summary>

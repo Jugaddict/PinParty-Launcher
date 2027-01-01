@@ -46,6 +46,8 @@ namespace PinParty.Match {
         string linkGame;
         DateTime since;
         bool launched, begun;
+        /// <summary>Starts the game and chooses the map and character. Kept, but not used: players do this themselves.</summary>
+        public bool Automatic;
 
         public RoundAssignment Round { get; private set; }
         public RoundStatus Status { get; private set; }
@@ -117,6 +119,7 @@ namespace PinParty.Match {
                 try { link = games.TryAttach(Round.Game); }
                 catch (Win32Exception) { Set(Status.With("failed", "attach-denied")); return; }
                 if (link == null) {
+                    if (!Automatic) return; // the player opens the game from Steam
                     if (!launched) {
                         launched = true;
                         try { games.Launch(Round.Game); }
@@ -128,13 +131,13 @@ namespace PinParty.Match {
                 linkGame = Round.Game;
                 Set(Status.With("attaching"));
             }
-            if (!begun) { begun = true; link.Begin(Round); return; }
+            if (!begun) { begun = true; Round.ByHand = !Automatic; link.Begin(Round); return; }
             var seen = link.Read();
             if (seen != null) Set(seen);
         }
 
         DateTime nextLook;
-        /// <summary>With no round running, a game the player opened still gets Akari's button.</summary>
+        /// <summary>With no round running, a game the player opened still gets its custom characters.</summary>
         void AttachQuietly() {
             if (clock() < nextLook) return;
             nextLook = clock().AddSeconds(5);

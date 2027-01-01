@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -260,75 +259,5 @@ public class VersionTests
         for (int i = 1; i < ordered.Length; i++)
             Assert.True(SemVer.Parse(ordered[i - 1]).CompareTo(SemVer.Parse(ordered[i])) < 0, ordered[i]);
         foreach (var bad in new[] { "1.0", "v1.0.0", "01.0.0", "1.0.0 ", "1.0.0\n", "", null }) Assert.False(SemVer.TryParse(bad, out _));
-    }
-}
-
-public class UpdaterTests : TempFolder
-{
-    sealed class Server : HttpMessageHandler
-    {
-        public readonly Dictionary<string, byte[]> Files = new Dictionary<string, byte[]>();
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel) =>
-            Task.FromResult(Files.TryGetValue(request.RequestUri.ToString(), out var body)
-                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) }
-                : new HttpResponseMessage(HttpStatusCode.NotFound));
-    }
-    readonly Server server = new Server();
-    Updater App(string version) => new Updater(new HttpClient(server), At("data"), version);
-
-    void Publish(string version, string installer, string claimed = null)
-    {
-        var name = $"PinPartySetup-{version}.exe";
-        server.Files[Updater.Feed + "latest/download/release.json"] = Encoding.UTF8.GetBytes(Json.Write(new Manifest
-        {
-            Schema = 1, Version = version, MinVersion = "1.0.0", Components = new List<Component>(),
-            Installer = new InstallerAsset { Name = name, Sha256 = Hash(claimed ?? installer), Size = Encoding.UTF8.GetByteCount(claimed ?? installer) }
-        }));
-        server.Files[Updater.Feed + "download/v" + version + "/" + name] = Encoding.UTF8.GetBytes(installer);
-    }
-
-    [Fact]
-    public async Task OffersOnlyNewerApprovedReleases()
-    {
-        Assert.Null(await App("1.0.0").Check(false, default)); // Nothing published yet.
-        Publish("1.1.0", "new");
-        Assert.Equal("1.1.0", (await App("1.0.0").Check(false, default)).Version);
-        Assert.Null(await App("1.1.0").Check(false, default));
-        Assert.Null(await App("2.0.0").Check(false, default));
-        Publish("1.2.0-beta.1", "preview");
-        Assert.Null(await App("1.0.0").Check(false, default));
-    }
-
-    [Theory]
-    [InlineData("tampered!", "published")]
-    [InlineData("much longer than published", "published")]
-    public async Task RefusesDownloadThatDoesNotMatch(string served, string claimed)
-    {
-        Publish("1.1.0", served, claimed);
-        var release = await App("1.0.0").Check(false, default);
-        await Assert.ThrowsAsync<InvalidDataException>(() => App("1.0.0").Download(release, default));
-        Assert.Empty(Directory.GetFiles(At("data/installers")));
-    }
-
-    [Fact]
-    public async Task KeepsPreviousInstallerForRollbackAndHonoursIt()
-    {
-        Put("data/installers/PinPartySetup-0.9.0.exe", "oldest");
-        App("0.9.0").RememberInstalled();
-        Put("data/installers/PinPartySetup-1.0.0.exe", "old");
-        App("1.0.0").RememberInstalled();
-        Publish("1.1.0", "new");
-        var release = await App("1.0.0").Check(false, default);
-        Assert.Equal("new", File.ReadAllText(await App("1.0.0").Download(release, default)));
-        App("1.1.0").RememberInstalled();
-        Assert.Equal(At("data/installers/PinPartySetup-1.0.0.exe"), App("1.1.0").PreviousInstaller());
-        Assert.False(File.Exists(At("data/installers/PinPartySetup-0.9.0.exe")));
-
-        App("1.1.0").SkipCurrentVersion("1.1.0");
-        Assert.Null(await App("1.0.0").Check(false, default));
-        Assert.NotNull(await App("1.0.0").Check(true, default));
-
-        Put("data/installers/PinPartySetup-1.0.0.exe", "swapped");
-        Assert.Null(App("1.1.0").PreviousInstaller());
     }
 }

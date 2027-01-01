@@ -8,8 +8,9 @@ using PinParty.Match;
 
 // Program.exe                    rules, with everything faked
 // Program.exe --attach DLL EXE   real attach to the stand-in game window
-// Program.exe --play DLL nights akari 0 0    one round in the real game, without the website
-//                                            (-1 -1 lets the player open the map)
+// Program.exe --several DLL EXE  two custom characters in the select screen, and a round played by hand
+// Program.exe --play DLL nights akari 0 0    follows one round in the real game, without the website.
+//                                            Open the map and choose the character yourself (-1 -1: a custom map)
 class Program {
     class Pc : IInstallState {
         public Dictionary<string, string> have = new Dictionary<string, string> { { "akari", "1.0.0" }, { "moonfall-shrine", "1.0.0" } };
@@ -34,6 +35,7 @@ class Program {
 
     static int Main(string[] args) {
         if (args.Length == 3 && args[0] == "--attach") return Attach(args[1], args[2]);
+        if (args.Length == 3 && args[0] == "--several") return Several(args[1], args[2]);
         if (args.Length == 6 && args[0] == "--play") return Play(args);
         Rules(); Website();
         Console.WriteLine("PASS launch, assignment, errors, reconnection and website messages");
@@ -70,6 +72,9 @@ class Program {
     static void Rules() {
         var now = new DateTime(2027, 1, 1); var games = new Games(); var pc = new Pc();
         var run = new RoundRunner(games, pc, () => now);
+        run.Assign(R("0")); now = now.AddHours(1); run.Tick(); Check(games.launches == 0 && run.Status.Phase == "waiting", "waits for the player to open the game");
+        games.link = new Link(); run.Tick(); run.Tick(); Check(games.link.begun.ByHand && games.launches == 0, "the player chooses"); games.link.alive = false; games.link = null;
+        run.Assign(null); run.Tick(); run.Automatic = true;
         run.Assign(R("a")); run.Tick(); run.Tick();
         Check(games.launches == 1 && run.Status.Phase == "launching", "launches once");
         now = now.AddSeconds(200); run.Tick(); Check(run.Status.Error == "timeout", "launch timeout");
@@ -95,6 +100,7 @@ class Program {
         var sent = new List<string>(); string reply = "{}"; bool down = false;
         var games = new Games { link = new Link() };
         var host = new MatchHost(new Pc(), games, body => { sent.Add(body); if (down) throw new WebException("down"); return body.Contains("\"pair\"") ? "{\"token\":\"t1\"}" : reply; });
+        var lines = new List<string>(); host.StatusChanged += lines.Add;
         Check(!host.OpenLink("pinparty://pair?origin=https%3A%2F%2Fevil.example&code=x"), "other sites are refused");
         Check(!host.OpenLink("https://pair/?code=x"), "other schemes are refused");
         host.Exchange(); Check(sent.Count == 0, "silent until paired");
@@ -104,6 +110,7 @@ class Program {
         reply = "{\"v\":1,\"round\":{\"id\":\"r1\",\"game\":\"nights\",\"map\":{\"id\":\"moonfall-shrine\"},\"character\":\"akari\"}}";
         Check(host.Exchange() && sent.Count == 2 && sent[0].Contains("abc"), "retries pairing");
         Check(sent[1].Contains("\"token\":\"t1\"") && sent[1].Contains("\"deluxe\":{\"installed\":false,\"components\":{}}") && sent[1].Contains("\"v\":1") && !sent[1].Contains("status"), "compatibility report");
+        Check(lines[lines.Count - 1] == "Open Peggle Nights from Steam.", "asks for the game");
         host.Exchange(); Check(sent[2].Contains("\"round\":\"r1\"") && sent[2].Contains("\"seq\":1") && sent[2].Contains("\"character\":null"), "reports the round");
         reply = "{\"v\":1,\"round\":{\"id\":5}}"; Check(!host.Exchange(), "malformed reply");
         reply = "[]"; Check(!host.Exchange(), "wrong reply type");
@@ -117,7 +124,7 @@ class Program {
         for (int i = 0; i < 100 && tile == IntPtr.Zero; i++) {
             run.Tick(); Thread.Sleep(100);
             var found = GameWindow.Find().Find(w => w.ProcessId == p.Id);
-            if (found != null) tile = FindWindowEx(game = found.Handle, IntPtr.Zero, "PinParty.Akari", null);
+            if (found != null) tile = FindWindowEx(game = found.Handle, IntPtr.Zero, "PinParty.Character", "AKARI");
         }
         Console.WriteLine("BUTTON shown=" + (tile != IntPtr.Zero));
         if (tile == IntPtr.Zero) return false;
@@ -128,17 +135,48 @@ class Program {
         Console.WriteLine("BUTTON banner=" + banner);
         SendMessage(game, 0x202, IntPtr.Zero, new IntPtr(474 | 536 << 16));
         for (int i = 0; i < 60; i++) { run.Tick(); Thread.Sleep(100); }
-        bool gone = FindWindowEx(game, IntPtr.Zero, "PinParty.Akari", null) == IntPtr.Zero;
+        bool gone = FindWindowEx(game, IntPtr.Zero, "PinParty.Character", "AKARI") == IntPtr.Zero;
         bool works = heard().Contains("GAME power 3 0\nGAME power 5 0\nGAME turn 0 0\n" + (badGuide ? "GAME turn" : "GAME activate 1 1")) && !heard().Contains("registers lost") && !p.HasExited;
         Console.WriteLine("BUTTON hidden in play=" + gone + " ability=" + works);
         return banner && gone && works;
+    }
+
+    // The lobby asks for Akari. The player opens the map and chooses in the game's own screen.
+    static int Several(string dll, string game) {
+        int bad = 0;
+        foreach (string pick in new[] { "AKARI", "SAMPLE" })
+        using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(game, "--manual") { UseShellExecute = false, RedirectStandardOutput = true }))
+        using (var run = new RoundRunner(new SteamGames(dll), new Pc())) {
+            string heard = "", trail = "", last = null; bool both = false; int top = -1;
+            p.OutputDataReceived += (o, e) => { if (e.Data != null) heard += e.Data + "\n"; };
+            p.BeginOutputReadLine(); Thread.Sleep(1000);
+            run.Assign(R(pick, "akari"));
+            for (var end = DateTime.UtcNow.AddSeconds(35); DateTime.UtcNow < end && !run.Status.Final && run.Status.Phase != "failed" && run.Status.Error == null; Thread.Sleep(100)) {
+                run.Tick(); if (run.Status.Phase != last) trail += (last = run.Status.Phase) + " ";
+                top = run.Status.Score ?? top;
+                if (both || last != "choosing") continue;
+                IntPtr w = GameWindow.Find().Find(x => x.ProcessId == p.Id).Handle;
+                IntPtr a = FindWindowEx(w, IntPtr.Zero, "PinParty.Character", "AKARI"), b = FindWindowEx(w, IntPtr.Zero, "PinParty.Character", "SAMPLE");
+                if (a == IntPtr.Zero || b == IntPtr.Zero) break;
+                both = true;
+                SendMessage(pick == "AKARI" ? b : a, 0x202, IntPtr.Zero, IntPtr.Zero); // changes their mind once
+                SendMessage(pick == "AKARI" ? a : b, 0x202, IntPtr.Zero, IntPtr.Zero);
+                SendMessage(w, 0x202, IntPtr.Zero, new IntPtr(474 | 536 << 16));
+            }
+            var s = run.Status;
+            Console.WriteLine("LINK by hand, " + pick + ": " + trail + "both shown=" + both + " score=" + top + " error=" + s.Error + " map=" + s.MapConfirmed + " character=" + s.CharacterConfirmed);
+            bool ok = both && !p.HasExited && (pick == "AKARI" ? s.Final && top == 125000 && s.MapConfirmed && s.CharacterConfirmed : s.Error == "character-mismatch" && s.Phase == "choose-map" && top == -1);
+            if (!ok) { bad++; Console.WriteLine(heard); }
+            if (!p.HasExited) p.Kill(); p.WaitForExit(5000);
+        }
+        Console.WriteLine(bad == 0 ? "PASS several characters" : "FAIL several characters"); return bad;
     }
 
     static int Attach(string dll, string game) {
         int bad = 0;
         foreach (var test in new[] { "akari", "kat", "locked", "custom", "button", "badguide" }) {
             using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(game, test == "locked" ? "--locked" : test == "button" ? "--manual" : test == "badguide" ? "--manual --badguide" : "") { UseShellExecute = false, RedirectStandardOutput = true }))
-            using (var run = new RoundRunner(new SteamGames(dll), new Pc())) {
+            using (var run = new RoundRunner(new SteamGames(dll), new Pc()) { Automatic = true }) {
                 string heard = "";
                 p.OutputDataReceived += (o, e) => { if (e.Data != null) heard += e.Data + "\n"; };
                 p.BeginOutputReadLine(); Thread.Sleep(1500);

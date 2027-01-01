@@ -75,10 +75,10 @@ namespace PinParty
             AtomicFile.Write(FolderSetting(edition), folder);
         }
 
-        /// <summary>Takes PinParty's files out of every game folder. Used by the uninstaller.</summary>
+        /// <summary>Takes PinParty's files out of every game folder.</summary>
         public List<string> RemoveAll()
         {
-            if (GameRunning()) throw new IOException("Close Peggle first, then uninstall again.");
+            if (GameRunning()) throw new IOException("Close Peggle first, then try again.");
             var left = Edition.All.SelectMany(installer.Remove).ToList();
             foreach (var edition in Edition.All) File.Delete(FolderSetting(edition));
             return left;

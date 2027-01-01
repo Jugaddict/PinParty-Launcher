@@ -5,6 +5,6 @@
   "kind": "integration",
   "editions": ["nights", "deluxe"],
   "requires": [],
-  "description": "Picks your character, opens the agreed map and reads your score in the game Steam started.",
+  "description": "Adds characters to the character menu and reads your score in the game you opened from Steam.",
   "files": [{ "root": "app", "path": "PinPartyBridge.dll" }]
 }

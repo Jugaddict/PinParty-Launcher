@@ -1,13 +1,12 @@
-# Installs, updates, repairs, rolls back and uninstalls the real setup program against stand-in game folders.
+# Unzips, runs, repairs, updates and removes the real PinParty download against stand-in game folders.
 # It writes to the current user's Steam registry key, so run it only on a throwaway machine such as CI.
 param([switch]$ThrowawayMachine)
 $ErrorActionPreference = 'Stop'
 if (-not $ThrowawayMachine) { throw 'This test changes Steam settings. Run it only on a throwaway machine, with -ThrowawayMachine.' }
 $root = Split-Path $PSScriptRoot
 $work = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
-$exe = "$env:LOCALAPPDATA\Programs\PinParty\PinParty.exe"
+$exe = "$work\PinParty\PinParty.exe"
 $data = "$env:LOCALAPPDATA\PinParty"
-$desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'PinParty.lnk'
 $scheme = 'HKCU:\Software\Classes\pinparty\shell\open\command'
 
 function Check([string]$name, [bool]$ok) { if (-not $ok) { throw "FAIL $name" }; Write-Host "PASS $name" }
@@ -19,7 +18,7 @@ function Start-Wait([string]$file, [string[]]$arguments) {
 }
 function Snapshot { (Get-ChildItem $work\library1, $work\library2 -Recurse -File | Sort-Object FullName | ForEach-Object { $_.FullName + ' ' + (Get-FileHash $_.FullName).Hash }) -join "`n" }
 function Report { $code = Start-Wait $exe '--check', "$work\report.txt"; Get-Content $work\report.txt | Out-Host; $code }
-function Uninstall { $u = Start-Wait (Join-Path (Split-Path $exe) 'unins000.exe') '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'; Start-Sleep 3; $u }
+function Remove-Content { Start-Wait $exe '--remove-content' }
 
 # Deluxe is in Steam's main folder and Nights is on a second drive's library, as on many PCs.
 $nights = "$work\library2\steamapps\common\Peggle Nights"
@@ -41,16 +40,12 @@ $before = Snapshot
 $started = Get-Date
 # Let Defender inspect a copy marked as downloaded from the internet. Windows asks a person before running a marked,
 # unsigned file, and nobody is here to answer, so the steps below run an unmarked copy.
-$setup = Join-Path $work (Get-Item "$root\out\release\PinPartySetup-*.exe").Name
-Copy-Item "$root\out\release\PinPartySetup-*.exe" $setup
-$marked = Join-Path $work 'downloaded.exe'
-Copy-Item $setup $marked
-Set-Content $marked -Stream Zone.Identifier "[ZoneTransfer]`r`nZoneId=3"
-Check 'Defender lets the downloaded installer be opened' ([IO.File]::ReadAllBytes($marked).Length -gt 0)
-Check 'installs without a window or administrator rights' ((Start-Wait $setup '/VERYSILENT', '/NORESTART') -eq 0)
-Check 'creates the desktop shortcut' (Test-Path $desktop)
-Check 'registers pinparty: links' ((Get-ItemProperty $scheme).'(default)' -eq "`"$exe`" `"%1`"")
-Check 'keeps its installer for rollback' ((Get-ChildItem "$data\installers\PinPartySetup-*.exe").Count -eq 1)
+$zip = Join-Path $work 'downloaded.zip'
+Copy-Item "$root\out\release\PinParty-*.zip" $zip
+Set-Content $zip -Stream Zone.Identifier "[ZoneTransfer]`r`nZoneId=3"
+Check 'Defender lets the download be opened' ([IO.File]::ReadAllBytes($zip).Length -gt 0)
+Unblock-File $zip
+Expand-Archive $zip "$work\PinParty"
 Check 'detects both games and reports ready' ((Report) -eq 0)
 $report = Get-Content $work\report.txt
 Check 'both editions ready' (($report -contains 'nights: ready') -and ($report -contains 'deluxe: ready'))
@@ -60,10 +55,11 @@ Check 'installs the map in Nights' ((Get-FileHash $map).Hash -eq (Get-FileHash "
 Remove-Item $map
 Check 'repairs a missing map' (((Report) -eq 0) -and (Test-Path $map))
 
-# The window, a second start with a link, and the rollback record.
+# The window, lobby links, and a second start with a link.
 $app = Start-Process $exe -PassThru
 Start-Sleep 8
 Check 'window stays open' (-not $app.HasExited)
+Check 'connects lobby links to this folder' ((Get-ItemProperty $scheme).'(default)' -eq "`"$exe`" `"%1`"")
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 $shot = New-Object Drawing.Bitmap $screen.Width, $screen.Height
@@ -71,13 +67,11 @@ $shot = New-Object Drawing.Bitmap $screen.Width, $screen.Height
 $shot.Save("$root\out\window.png")
 Check 'a lobby link goes to the open copy' ((Start-Wait $exe 'pinparty:test') -eq 0)
 Check 'first copy still running' (-not $app.HasExited)
-Check 'uninstall refuses while PinParty is open' (((Uninstall) -ne 0) -and (Test-Path $exe))
 $app.CloseMainWindow() | Out-Null
 Check 'window closes' ($app.WaitForExit(10000))
 
 # A later version with a changed map.
-$stage = "$work\stage"
-Copy-Item "$root\out\app" $stage -Recurse
+$stage = "$work\PinParty"
 $newMap = "$stage\content\nights\Moonfall.pak"
 [IO.File]::WriteAllText($newMap, 'a newer map')
 $manifest = Get-Content "$stage\content.json" -Raw | ConvertFrom-Json
@@ -85,15 +79,10 @@ $manifest.version = '99.0.0'
 $file = ($manifest.components | Where-Object id -eq 'moonfall-shrine').files[0]
 $file.sha256 = (Get-FileHash $newMap).Hash.ToLower(); $file.size = (Get-Item $newMap).Length
 [IO.File]::WriteAllText("$stage\content.json", ($manifest | ConvertTo-Json -Depth 8))
-& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /DVersion=99.0.0 "/DStage=$stage" "/DOutput=$work" "$root\installer\PinParty.iss"
-if ($LASTEXITCODE) { throw 'Could not build the update' }
-Check 'updates in place' ((Start-Wait "$work\PinPartySetup-99.0.0.exe" '/VERYSILENT', '/NORESTART') -eq 0)
 Check 'update replaces its own map' (((Report) -eq 0) -and ([IO.File]::ReadAllText($map) -eq 'a newer map'))
 
-$old = (Get-ChildItem "$data\installers\PinPartySetup-*.exe" | Where-Object Name -notlike '*99.0.0*').FullName
-Check 'recorded the earlier installer' (Test-Path "$old.sha256")
-Check 'rolls back from the saved installer' ((Start-Wait $old '/VERYSILENT', '/NORESTART') -eq 0)
-Check 'rollback restores the earlier map' (((Report) -eq 0) -and ((Get-FileHash $map).Hash -eq (Get-FileHash "$root\components\moonfall-shrine\files\Moonfall.pak").Hash))
+Expand-Archive $zip "$work\PinParty" -Force
+Check 'unzipping the earlier version restores its map' (((Report) -eq 0) -and ((Get-FileHash $map).Hash -eq (Get-FileHash "$root\components\moonfall-shrine\files\Moonfall.pak").Hash))
 
 # While the game is open nothing may change. The stand-in is a Windows tool renamed to PeggleNights.exe.
 $game = Start-Process "$nights\PeggleNights.exe" '/t 60 /nobreak' -PassThru -WindowStyle Minimized
@@ -102,17 +91,11 @@ if ($game.HasExited) { throw 'The stand-in game did not stay open' }
 Remove-Item $map
 Report | Out-Null
 Check 'does not write while the game is open' (-not (Test-Path $map))
-Check 'uninstall refuses while the game is open' (((Uninstall) -ne 0) -and (Test-Path $exe))
+Check 'removal refuses while the game is open' ((Remove-Content) -ne 0)
 $game.Kill(); $game.WaitForExit()
 Report | Out-Null
 
-$held = [IO.File]::Open("$(Split-Path $exe)\PinPartyBridge.dll", 'Open', 'Read', 'Read')
-Check 'setup refuses while the game holds the bridge' ((Start-Wait $setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -ne 0)
-$held.Close()
-
-Check 'uninstalls' ((Uninstall) -eq 0)
-Check 'program, shortcut and link type are gone' (-not (Test-Path $exe) -and -not (Test-Path $desktop) -and -not (Test-Path $scheme))
-Check 'leaves no data behind' (-not (Test-Path $data))
+Check 'removes its maps and lobby link' (((Remove-Content) -eq 0) -and -not (Test-Path $map) -and -not (Test-Path $scheme))
 Check 'games, saves and other mods are exactly as before' ((Snapshot) -eq $before)
 $detections = @(Get-MpThreatDetection | Where-Object { $_.InitialDetectionTime -ge $started })
 $detections | Format-List | Out-Host

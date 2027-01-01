@@ -12,6 +12,7 @@ struct Snapshot{            // one reading of the game
  const void* logic=nullptr;
  int mode=-1,stage=-1,slot=-1,state=-1,power=0,score=-1;
  bool duel=false;
+ const Character* custom=nullptr; // the custom ability now switched on
 };
 struct Game{
  virtual ~Game()=default;
@@ -21,7 +22,7 @@ struct Game{
  virtual void openBoard(int stage,int slot)=0;
  virtual void clickTile(int tile)=0;
  virtual void clickPlay()=0;
- virtual bool enable(Ability,const void* logic)=0; // false if it cannot be loaded
+ virtual bool enable(const Character&,const void* logic)=0; // false if it cannot be loaded
  virtual void disable()=0;
 };
 
@@ -33,7 +34,7 @@ class Round{
  const void *board=nullptr,*logic=nullptr;
  uint32_t since=0,stable=0,changed=0;
  int wantStage=-1,wantSlot=-1,candidate=-1,repeats=0;
- bool pressed=false,ended=false;
+ bool pressed=false,ended=false,manual=false,fixedMap=false;
 public:
  uint32_t id=0;
  Phase phase=Phase::Idle;
@@ -43,15 +44,17 @@ public:
  explicit Round(Game& g):game(g){}
 
  bool active()const{return phase!=Phase::Idle&&phase!=Phase::Failed&&phase!=Phase::Finished;}
- void stop(){game.disable();id=0;phase=Phase::Idle;error=Error::None;}
- void fail(Error e){game.disable();phase=Phase::Failed;error=e;}
+ bool automatic()const{return active()&&!manual;} // it picks the map and character itself
+ void stop(){release();id=0;phase=Phase::Idle;error=Error::None;}
+ void fail(Error e){release();phase=Phase::Failed;error=e;}
 
- void start(uint32_t round,Edition edition,int stage,int slot,const char* character,uint32_t now){
-  game.disable();
+ void start(uint32_t round,Edition edition,int stage,int slot,const char* character,uint32_t now,bool byHand=false){
+  if(!byHand)game.disable();else release();
+  manual=byHand;
   id=round;error=Error::None;flags=0;score=candidate=-1;repeats=0;
   board=logic=nullptr;seenStage=seenSlot=-1;power=0;pressed=ended=false;
-  wantStage=stage;wantSlot=slot;hero=find(character);
-  enter(stage<0?Phase::ChooseMap:Phase::Menu,now);stable=0;
+  wantStage=stage;wantSlot=slot;fixedMap=stage>=0;hero=find(character);
+  enter(manual||stage<0?Phase::ChooseMap:Phase::Menu,now);stable=0;
   if(edition!=(game.nights()?Edition::Nights:Edition::Deluxe))return fail(Error::WrongGame);
   if(!hero)return fail(Error::UnknownCharacter);
   if(tile()<0)return fail(Error::CharacterUnavailable);
@@ -73,7 +76,11 @@ public:
    case Phase::ChooseMap:
     // No time limit: the player is browsing the game's own menus.
     if(!s.board||s.mode!=QUICK_PLAY||s.state!=CharacterDialog)return;
-    if(s.stage>=0&&s.stage<stages())return; // a built-in map is not the custom one
+    if(s.duel)return;
+    if(wantStage<0){if(s.stage>=0&&s.stage<stages())return;} // a built-in map is not the custom one
+    else if(s.stage!=wantStage||s.slot!=wantSlot)return;
+    else flags|=CONFIRMED_MAP;
+    error=Error::None;
     return claim(s,now);
    case Phase::Loading:
     if(now-since>30000)return fail(Error::MapUnavailable);
@@ -86,6 +93,9 @@ public:
   // Leaving or restarting after the level has ended is how players dismiss the
   // results. The total shown there stands, and the next board is not this round.
   if(ended&&(s.board!=board||s.logic!=logic||s.state!=LevelDone))return finish(now);
+  // Before scoring starts, a player choosing by hand may back out and try again.
+  if(manual&&phase!=Phase::Playing&&(s.board!=board||s.logic!=logic||!mapMatches(s)||s.duel||
+   (phase==Phase::Verifying&&s.state==CharacterDialog)))return again(Error::None,now);
   if(!s.board)return fail(Error::BoardClosed);
   if(s.board!=board||s.logic!=logic)return fail(Error::Restarted);
   if(!mapMatches(s)||s.duel)return fail(Error::WrongMap);
@@ -98,11 +108,22 @@ private:
  int tile()const{return game.nights()?hero->nightsTile:hero->deluxeTile;}
  bool mapMatches(const Snapshot& s)const{return s.mode==QUICK_PLAY&&s.stage==wantStage&&s.slot==wantSlot;}
  void enter(Phase p,uint32_t now){phase=p;since=now;}
+ // By hand, the select screen owns the ability, and it outlives a failed round.
+ void release(){if(automatic())game.disable();}
+ void again(Error why,uint32_t now){
+  error=why;flags=0;score=candidate=-1;repeats=0;
+  if(!fixedMap)wantStage=wantSlot=-1;
+  enter(Phase::ChooseMap,now);
+ }
  void claim(const Snapshot& s,uint32_t now){
   board=s.board;logic=s.logic;wantStage=s.stage;wantSlot=s.slot;
   enter(Phase::Choosing,now);
  }
  void choose(const Snapshot& s,uint32_t now){
+  if(manual){ // no time limit: the player is choosing
+   if(s.state!=CharacterDialog)enter(Phase::Verifying,now);
+   return;
+  }
   if(s.state!=CharacterDialog)return pressed?enter(Phase::Verifying,now):fail(Error::CharacterMismatch);
   if(!pressed){
    if(now-since<1100)return; // let the picker finish opening
@@ -114,16 +135,17 @@ private:
  void verify(const Snapshot& s,uint32_t now){
   power=s.power;
   // A custom ability replaces whichever original character is underneath.
-  bool custom=hero->ability!=Ability::Native;
-  bool matches=custom||powerMatches(*hero,power);
-  if(!matches&&power!=0&&now-since>1500)return fail(Error::CharacterMismatch);
+  bool custom=hero->custom();
+  bool matches=custom?!manual||s.custom==hero:!s.custom&&powerMatches(*hero,power);
+  if(!matches&&(power!=0||custom||s.custom)&&now-since>1500)
+   return manual?again(Error::CharacterMismatch,now):fail(Error::CharacterMismatch);
   if(!sample(s.score,now)&&score<0){
    if(now-since>12000)fail(Error::ScoreUnavailable);
    return;
   }
   // Power 0 means this edition cannot be read back. Report that, don't guess.
   if(!matches&&now-since<=6000)return;
-  if(custom&&!game.enable(hero->ability,logic))
+  if(custom&&!manual&&!game.enable(*hero,logic))
    return fail(Error::CharacterUnavailable);
   if(matches)flags|=CONFIRMED_CHARACTER;
   if(game.scoreIsExperimental())flags|=EXPERIMENTAL_SCORE;
@@ -137,7 +159,7 @@ private:
   ended=true;
   if(now-changed>=6000)finish(now);
  }
- void finish(uint32_t now){game.disable();enter(Phase::Finished,now);}
+ void finish(uint32_t now){release();enter(Phase::Finished,now);}
  // Accept a value after three equal readings. The first must be a fresh zero.
  bool sample(int value,uint32_t){
   if(value<0||value>999999999||(score<0&&value!=0)||value<score){repeats=0;candidate=-1;return false;}

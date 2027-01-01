@@ -3,7 +3,6 @@ It contains no game files. You need your own copy of each game on Steam.
 
 Moonfall Shrine is an original map made for PinParty.
 
-The installer is made with Inno Setup, copyright Jordan Russell and Martijn Laan. https://jrsoftware.org/files/is/license.txt
 
 PinPartyBridge.dll uses MinHook, and game addresses documented by the Haggle SDK. Their licenses follow.
 

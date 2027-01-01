@@ -16,12 +16,13 @@ $start = Get-Date
 
 Run native\out\test\PinParty.Match.Test.exe
 Run native\out\test\PinParty.Match.Test.exe --attach native\out\PinPartyBridge.dll native\out\PeggleNights.exe
+Run native\out\test\PinParty.Match.Test.exe --several native\out\sample\PinPartyBridge.dll native\out\PeggleNights.exe
 $game = Start-Process native\out\PeggleNights.exe --manual -PassThru
 $tool = Start-Process "$kit\PinPartyAkariTest.exe" -PassThru -WorkingDirectory $kit
 Start-Sleep 15
 foreach ($p in $tool, $game) { if (-not $p.HasExited) { Stop-Process $p } }
 Get-Content $log
-if (-not (Select-String 'button is showing' $log)) { throw 'The kit did not show the button' }
+if (-not (Select-String 'is showing in the character menu' $log)) { throw 'The kit did not show Akari' }
 Remove-Item $log
 
 Start-Sleep 10 # behaviour reports can arrive late
