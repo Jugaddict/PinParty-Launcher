@@ -11,6 +11,7 @@
 #include <initializer_list>
 #include "MinHook.h"
 #include "round.hpp"
+#include "akari_button.hpp"
 #include "lunar_echo.hpp"
 using namespace pinparty;
 namespace {
@@ -159,6 +160,49 @@ struct Peggle:Game{
 } game;
 Round current(game);
 
+// ---- Akari's button --------------------------------------------------------
+// Sits in the twelfth, empty place of the game's two-column picker.
+AkariButton button(game);
+HWND tileWindow=nullptr;
+bool addedClip=false;
+LRESULT CALLBACK tileProc(HWND w,UINT m,WPARAM a,LPARAM l){
+ if(m==WM_LBUTTONUP){button.press();InvalidateRect(w,nullptr,FALSE);return 0;}
+ if(m==WM_ERASEBKGND)return 1;
+ if(m==WM_PAINT){
+  PAINTSTRUCT p;HDC dc=BeginPaint(w,&p);
+  RECT r;GetClientRect(w,&r);
+  static HBITMAP art=LoadBitmapW(self,MAKEINTRESOURCEW(101));
+  HDC from=CreateCompatibleDC(dc);HGDIOBJ old=SelectObject(from,art);
+  SetStretchBltMode(dc,HALFTONE);SetBrushOrgEx(dc,0,0,nullptr);
+  StretchBlt(dc,0,0,r.right,r.bottom,from,0,0,96,96,SRCCOPY);
+  SelectObject(from,old);DeleteDC(from);
+  HBRUSH edge=CreateSolidBrush(button.chosen?RGB(90,255,225):RGB(70,60,130));
+  for(int i=0;i<(button.chosen?4:2);i++){FrameRect(dc,&r,edge);InflateRect(&r,-1,-1);}
+  DeleteObject(edge);EndPaint(w,&p);return 0;
+ }
+ return DefWindowProcW(w,m,a,l);
+}
+void showButton(){
+ if(button.visible==(tileWindow!=nullptr))return;
+ if(!button.visible){
+  DestroyWindow(tileWindow);tileWindow=nullptr;
+  if(addedClip)SetWindowLongW(window,GWL_STYLE,GetWindowLongW(window,GWL_STYLE)&~WS_CLIPCHILDREN);
+  addedClip=false;return;
+ }
+ static ATOM kind=0;
+ if(!kind){
+  WNDCLASSW c{};c.lpfnWndProc=tileProc;c.hInstance=self;c.lpszClassName=L"PinParty.Akari";
+  c.hCursor=LoadCursorW(nullptr,(LPCWSTR)IDC_HAND);kind=RegisterClassW(&c);
+ }
+ RECT r{};GetClientRect(window,&r);
+ int wide=64*r.right/800,high=64*r.bottom/600;
+ tileWindow=CreateWindowW(L"PinParty.Akari",L"Akari",WS_CHILD|WS_VISIBLE,
+  332*r.right/800-wide/2,519*r.bottom/600-high/2,wide,high,window,nullptr,self,nullptr);
+ LONG style=GetWindowLongW(window,GWL_STYLE);
+ // Stops the game from drawing over the button while it is up.
+ if(tileWindow&&!(style&WS_CLIPCHILDREN)){SetWindowLongW(window,GWL_STYLE,style|WS_CLIPCHILDREN);addedClip=true;}
+}
+
 // ---- Link to PinParty.exe ------------------------------------------------
 uint32_t handled=0,lastBeat=0,beatAt=0;
 void receive(uint32_t now){
@@ -192,7 +236,9 @@ void publish(){
 }
 void step(){
  uint32_t now=GetTickCount();
- receive(now);current.tick(now);publish();
+ receive(now);current.tick(now);
+ button.tick(game.read(),!current.active()&&now-beatAt<15000);showButton();
+ publish();
 }
 bool busy=false;
 void CALLBACK onTimer(HWND w,UINT,UINT_PTR id,DWORD){

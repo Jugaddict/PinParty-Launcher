@@ -26,6 +26,14 @@ jobs:
           native/out/test/PinParty.Match.Test.exe
           if ($LASTEXITCODE) { exit 1 }
       - name: Attach to the stand-in game window
+        timeout-minutes: 4
         run: |
           native/out/test/PinParty.Match.Test.exe --attach native/out/PinPartyBridge.dll native/out/PeggleNights.exe
           if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-game-check
+          path: |
+            native/out/PinPartyBridge.dll
+            native/out/test/PinParty.Match*.exe
+            native/out/test/PinParty.Match.dll

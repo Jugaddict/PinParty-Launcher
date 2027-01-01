@@ -1,5 +1,6 @@
 // Tests the round rules with a scripted game. No Windows or Peggle needed.
 #include "round.hpp"
+#include "akari_button.hpp"
 #include "lunar_echo.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -64,5 +65,11 @@ int main(){
  {T t;LunarEcho e;int a,b;CHECK(e.green(&a,0,true)==0);e.select(&a);
   CHECK(e.green(&a,5,true)==5&&e.green(&b,0,true)==0&&!e.turn(&a));
   CHECK(e.green(&a,0,true)==3&&e.green(&a,0,true)==3&&!e.turn(&b)&&e.turn(&a)&&!e.turn(&a));}
- std::puts("PASS round rules, characters, custom map, scores, Lunar Echo");
+{T t;AkariButton b(t.g);auto go=[&](int state,int power){t.g.s.state=state;t.g.s.power=power;b.tick(t.g.s,true);};
+  b.press();CHECK(!b.chosen);t.picker(2,3);go(9,0);CHECK(b.visible);b.press();CHECK(b.chosen&&t.g.tile==0);
+  go(8,0);CHECK(!b.visible&&!t.g.akari);go(1,SuperGuide);CHECK(t.g.akari==&t.logic);
+  go(9,SuperGuide);CHECK(!t.g.akari&&!b.chosen);b.press();go(1,Pyramid);CHECK(!b.chosen&&!t.g.akari);
+  go(9,0);b.press();b.press();go(1,SuperGuide);CHECK(!t.g.akari);
+  go(9,0);b.tick(t.g.s,false);CHECK(!b.visible);t.g.n=false;go(9,0);CHECK(!b.visible);}
+ std::puts("PASS round rules, characters, custom map, scores, Lunar Echo, Akari button");
 }
