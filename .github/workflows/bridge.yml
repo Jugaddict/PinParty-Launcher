@@ -19,6 +19,6 @@ jobs:
           call native\build.cmd sample || exit /b 1
           cl /nologo /EHsc /std:c++20 /MD native\test\fake_game.cpp user32.lib /Fo:native\out\ /Fe:native\out\PeggleNights.exe /link /BASE:0x400000 /FIXED /DYNAMICBASE:NO /SECTION:.peggle,RWE /SUBSYSTEM:CONSOLE || exit /b 1
           dumpbin /exports native\out\PinPartyBridge.dll | findstr PinPartyHook || exit /b 1
-      - name: Test with the stand-in game and build the kit
+      - name: Test with the stand-in game
         timeout-minutes: 10
         run: native/test-kit.ps1

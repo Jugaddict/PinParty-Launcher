@@ -37,7 +37,7 @@ The bridge still connects to a running game to read the score and set the charac
 - **Integrity.** PinParty checks every map against its published hash before copying it to a game. It only tells players about new versions and never downloads or runs them.
 - **Limits.** PinParty runs without administrator rights. In a game folder it can write only `levelpacks/*.pak`, and never replaces a file it doesn't recognise.
 - **Links.** A `pinparty:` link can only connect to the PinParty website. Other addresses are ignored.
-- **Testing.** Every build is scanned, unzipped, run, updated and removed on a clean Windows machine with Defender's protection on. Any detection stops the build.
+- **Testing.** Every build is unzipped, run, updated and removed on a clean Windows machine. Builds are not virus-scanned.
 
 The hash and the download come from the same GitHub account, so they protect against damaged or swapped downloads, not against someone taking over that account. Use two-factor sign-in on it.
 

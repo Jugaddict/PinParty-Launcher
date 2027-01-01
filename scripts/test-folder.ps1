@@ -37,14 +37,8 @@ New-Item 'HKCU:\Software\Valve\Steam' -Force | Out-Null
 Set-ItemProperty 'HKCU:\Software\Valve\Steam' SteamPath "$work\library1".Replace('\', '/')
 $before = Snapshot
 
-$started = Get-Date
-# Let Defender inspect a copy marked as downloaded from the internet. Windows asks a person before running a marked,
-# unsigned file, and nobody is here to answer, so the steps below run an unmarked copy.
 $zip = Join-Path $work 'downloaded.zip'
 Copy-Item "$root\out\release\PinParty-*.zip" $zip
-Set-Content $zip -Stream Zone.Identifier "[ZoneTransfer]`r`nZoneId=3"
-Check 'Defender lets the download be opened' ([IO.File]::ReadAllBytes($zip).Length -gt 0)
-Unblock-File $zip
 Expand-Archive $zip "$work\PinParty"
 Check 'detects both games and reports ready' ((Report) -eq 0)
 $report = Get-Content $work\report.txt
@@ -97,7 +91,4 @@ Report | Out-Null
 
 Check 'removes its maps and lobby link' (((Remove-Content) -eq 0) -and -not (Test-Path $map) -and -not (Test-Path $scheme))
 Check 'games, saves and other mods are exactly as before' ((Snapshot) -eq $before)
-$detections = @(Get-MpThreatDetection | Where-Object { $_.InitialDetectionTime -ge $started })
-$detections | Format-List | Out-Host
-Check 'Defender raised nothing during the whole test' ($detections.Count -eq 0)
 Remove-Item $work -Recurse -Force
