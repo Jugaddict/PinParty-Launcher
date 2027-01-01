@@ -12,10 +12,12 @@ using PinParty.Match;
 // Program.exe --play DLL nights akari 0 0    follows one round in the real game, without the website.
 //                                            Open the map and choose the character yourself (-1 -1: a custom map)
 class Program {
-    class Pc : IInstallState {
+    class Pc : IInstallState, IMapLayout {
+        public bool single, deluxe;
+        public bool SingleMoonfallPack() { return single; }
         public Dictionary<string, string> have = new Dictionary<string, string> { { "akari", "1.0.0" }, { "moonfall-shrine", "1.0.0" } };
         public string AppVersion { get { return "1.0.0"; } }
-        public string GameFolder(string e) { return e == "nights" ? "C:\\Nights" : null; }
+        public string GameFolder(string e) { return e == "nights" || deluxe ? "C:\\Nights" : null; }
         public IDictionary<string, string> Components(string e) { return have; }
     }
     class Link : IGameLink {
@@ -37,7 +39,7 @@ class Program {
         if (args.Length == 3 && args[0] == "--attach") return Attach(args[1], args[2]);
         if (args.Length == 3 && args[0] == "--several") return Several(args[1], args[2]);
         if (args.Length == 6 && args[0] == "--play") return Play(args);
-        Rules(); Website();
+        Rules(); Website(); SwitchTests();
         Console.WriteLine("PASS launch, assignment, errors, reconnection and website messages");
         return 0;
     }
@@ -94,6 +96,29 @@ class Program {
         pc.have.Clear(); run.Assign(R("d", "akari")); Check(run.Status.Error == "character-missing", "missing Akari");
         run.Assign(new RoundAssignment { Id = "e", Game = "nights", MapId = "moonfall-shrine", Character = "kat" }); Check(run.Status.Error == "map-missing", "missing map");
         run.Assign(new RoundAssignment { Id = "f", Game = "deluxe", MapId = "x", Stage = 0, Slot = 0, Character = "kat" }); Check(run.Status.Error == "game-missing", "missing game");
+    }
+
+    static void SwitchTests() {
+        var pc = new Pc { deluxe = true, single = true };
+        var games = new Games { link = new Link() };
+        using (var r = new RoundRunner(games, pc) { AutoSelect = true }) {
+            var a = R("a"); a.Game = "deluxe"; a.MapId = "deluxe/11-5"; a.Stage = 10; a.Slot = 4;
+            r.Assign(a); r.Tick();
+            Check(!games.link.begun.ByHand && games.link.begun.Stage == 10, "Deluxe");
+            r.Assign(a); r.Tick(); Check(games.link.stops == 0, "duplicate poll");
+            r.Assign(null); r.Assign(R("b")); r.Tick();
+            Check(games.link.stops == 1 && !games.link.begun.ByHand && games.link.begun.Game == "nights", "next game");
+            Func<string, RoundAssignment> shrine = id => new RoundAssignment { Id=id, Game="nights", Character="akari", MapId="moonfall-shrine" };
+            r.Assign(shrine("c")); r.Tick();
+            Check(!games.link.begun.ByHand && games.link.begun.Stage == 12 && games.link.begun.Slot == 0, "single pack");
+            pc.single = false; r.Assign(shrine("d")); r.Tick();
+            Check(games.link.begun.ByHand && games.link.begun.Stage == -1, "unknown layout");
+            var spoof = shrine("e"); spoof.Stage=12; spoof.Slot=0;
+            r.Assign(spoof); Check(r.Status.Error == "map-unavailable", "no remote pack index");
+            r.AutoSelect = false; r.Assign(R("f")); r.Tick();
+            Check(games.link.begun.ByHand && games.launches == 0, "manual setting");
+        }
+        Console.WriteLine("PASS consecutive map selection, fallback and invalid positions");
     }
 
     static void Website() {
@@ -180,15 +205,15 @@ class Program {
 
     static int Attach(string dll, string game) {
         int bad = 0;
-        foreach (var test in new[] { "akari", "kat", "locked", "custom", "button" }) {
+        foreach (var test in new[] { "akari", "kat", "locked", "custom", "shrine", "button" }) {
             using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(game, test == "locked" ? "--locked" : test == "button" ? "--manual" : "") { UseShellExecute = false, RedirectStandardOutput = true }))
-            using (var run = new RoundRunner(new SteamGames(dll), new Pc()) { Automatic = true }) {
+            using (var run = new RoundRunner(new SteamGames(dll), new Pc { single = test == "shrine" }) { Automatic = true }) {
                 string heard = "";
                 p.OutputDataReceived += (o, e) => { if (e.Data != null) heard += e.Data + "\n"; };
                 p.BeginOutputReadLine(); Thread.Sleep(1500);
                 if (test == "button") { if (!Button(run, p, () => heard)) { bad++; Console.WriteLine(heard); } if (!p.HasExited) p.Kill(); continue; }
-                var round = R(test, test == "locked" || test == "custom" ? "hu" : test); round.Stage = 2; round.Slot = 3;
-                if (test == "custom") { round.Stage = round.Slot = -1; round.MapId = "moonfall-shrine"; }
+                var round = R(test, test == "locked" || test == "custom" ? "hu" : test == "shrine" ? "kat" : test); round.Stage = 2; round.Slot = 3;
+                if (test == "custom" || test == "shrine") { round.Stage = round.Slot = -1; round.MapId = "moonfall-shrine"; }
                 run.Assign(round);
                 string trail = "", last = null; int top = -1; var end = DateTime.UtcNow.AddSeconds(test == "custom" ? 6 : 35);
                 while (DateTime.UtcNow < end && !run.Status.Final && run.Status.Phase != "failed") {
@@ -202,6 +227,7 @@ class Program {
                 // Everyone else's must reach the game unchanged.
                 if (test == "akari") ok &= heard.Contains(Mini) && !heard.Contains("activate");
                 if (test == "akari") ok &= !heard.Contains("registers lost");
+                if (test == "shrine") ok &= heard.Contains("GAME board 12 0");
                 if (test == "kat") ok &= heard.Contains("GAME power 0 0") && !heard.Contains("mini") && !heard.Contains("teleport") && !heard.Contains("activate");
                 if (!ok) { bad++; Console.WriteLine(heard); }
                 if (!p.HasExited) p.Kill(); p.WaitForExit(5000);

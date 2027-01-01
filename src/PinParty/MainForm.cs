@@ -41,7 +41,7 @@ namespace PinParty
             Font = new Font("Segoe UI", 10);
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96, 96);
-            ClientSize = new Size(600, 514);
+            ClientSize = new Size(600, 554);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -83,6 +83,14 @@ namespace PinParty
             Add("View releases", 438, 444, 138, 38, () => { Open(Releases); return Task.CompletedTask; });
             periodic.Tick += async (s, e) => await Run(() => CheckVersion(false));
             match = new MatchHost(companion, Path.Combine(Companion.AppFolder, "PinPartyBridge.dll"));
+            var autoSelect = new CheckBox {
+                Text = "Auto-select lobby map and character from the main menu (next round)",
+                Checked = true, ForeColor = Gold
+            };
+            autoSelect.SetBounds(24, 510, 552, 36);
+            Controls.Add(autoSelect);
+            match.AutoSelect = autoSelect.Checked;
+            autoSelect.CheckedChanged += (s, e) => match.AutoSelect = autoSelect.Checked;
             match.StatusChanged += line => OnWindow(() => lobby.Text = line);
 
             Shown += async (s, e) => await Run(() => Start(link));

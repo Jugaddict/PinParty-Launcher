@@ -58,7 +58,9 @@ public:
   if(edition!=(game.nights()?Edition::Nights:Edition::Deluxe))return fail(Error::WrongGame);
   if(!hero)return fail(Error::UnknownCharacter);
   if(tile()<0)return fail(Error::CharacterUnavailable);
-  if(stage>=0&&(stage>=stages()||slot<0||slot>4))return fail(Error::MapUnavailable);
+  // The desktop resolves the single bundled pack locally, never from lobby coordinates.
+  const bool shrine=!manual&&game.nights()&&stage==NIGHTS_STAGES&&slot==0;
+  if(stage>=0&&((stage>=stages()&&!shrine)||slot<0||slot>4))return fail(Error::MapUnavailable);
  }
 
  void tick(uint32_t now){

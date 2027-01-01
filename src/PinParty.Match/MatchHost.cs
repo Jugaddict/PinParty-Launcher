@@ -23,6 +23,7 @@ namespace PinParty.Match {
         /// <summary>Raised on a background thread with one short line for the player.</summary>
         public event Action<string> StatusChanged;
         string shown;
+        public bool AutoSelect { get { return runner.AutoSelect; } set { runner.AutoSelect = value; } }
 
         public MatchHost(IInstallState installed, string bridgeDll) : this(installed, new SteamGames(bridgeDll), Post) { }
         public MatchHost(IInstallState installed, IGameHost games, Func<string, string, string> post, string[] sites = null) {
@@ -155,7 +156,8 @@ namespace PinParty.Match {
                 case "menu": return "Return to the main menu. PinParty opens the map from there.";
                 case "waiting": return "Open " + (r.Game == "nights" ? "Peggle Nights" : "Peggle Deluxe") + " from Steam.";
                 case "choose-map": return (s.Error == "character-mismatch" ? "That wasn't " + who + ". Open " : "In Quick Play, open ") + map + (s.Error == "character-mismatch" ? " again and choose " : " and choose ") + who + ".";
-                case "choosing": return "Choose " + who + ", then press Play.";
+                case "loading": return "Opening " + map + ".";
+                case "choosing": return !r.ByHand ? "Selecting " + who + " on " + map + "." : "Choose " + who + ", then press Play.";
                 case "playing": return "Playing. Score " + (s.Score ?? 0).ToString("N0") + ".";
                 case "finished": return "Finished with " + (s.Score ?? 0).ToString("N0") + ".";
                 case "failed": return "This round could not be tracked (" + s.Error + ").";
