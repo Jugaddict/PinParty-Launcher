@@ -21,6 +21,7 @@ static const int powers[]={1,3,6,4,5,2,9,12,13,7,14};
 static int& at(Bytes b,int o){return *(int*)(b+o);}
 static void score(int v){at(logic,0x200)=v;at(board,0xfc)=v;}
 static void say(const char* s,int a=0,int b=0){printf("GAME %s %d %d\n",s,a,b);fflush(stdout);}
+static void noBalls();
 static void __fastcall showBoard(Bytes a,void*,int,int){
  board=(Bytes)calloc(1,0x1000);logic=(Bytes)calloc(1,0x1000);
  at(board,0x720)=(int)logic;at(a,0x864)=(int)board;at(logic,4)=8;phase=1;ticks=0;tile=manual?2:0;noBalls();
