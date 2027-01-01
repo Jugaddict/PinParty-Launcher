@@ -92,11 +92,18 @@ bool dropMini(){
  }
  return false;
 }
+int tries=0; // how often to look again, in case the game adds the ball a little later
+void tryDrop(){
+ bool done=false;
+ __try{done=dropMini();}__except(EXCEPTION_EXECUTE_HANDLER){tries=0;} // the ball then stays a plain split
+ if(done){tries=0;shared->minis++;}
+ else if(tries>0)tries--;
+ else shared->miniFailed++;
+}
 extern "C" void __cdecl pinpartyAfterGreen(){
  if(!mini.leave())return;
- bool done=false;
- __try{done=dropMini();}__except(EXCEPTION_EXECUTE_HANDLER){} // the ball then stays a plain split
- if(done)shared->minis++;else shared->miniFailed++;
+ tries=beforeCount<0?0:3;
+ tryDrop();
 }
 __declspec(naked) void onPower(){
  __asm{
@@ -473,6 +480,7 @@ void step(){
  else picker.hide();
  showPicker();
  current.tick(now);
+ if(tries>0){if(mini.owner)tryDrop();else tries=0;}
  s.custom=playing;showPortrait(s);clipGame();
  if(picker.failed&&!failed)shared->customFailed++;
  shared->boardState=s.board?s.state:-1;shared->basePower=s.power;
