@@ -29,6 +29,29 @@ struct T{
  }
 };
 int main(){
+ for(int variant=0;variant<8;++variant){
+  T t;t.g.n=variant!=1;
+  t.toPlay("kat",Pyramid);
+  CHECK(t.r.phase==Phase::Playing);
+  t.g.s.score=700;t.g.s.state=LevelDone;t.run(7000);
+  CHECK(t.r.phase==Phase::Finished&&t.r.score==700);
+  t.r.stop();t.g.opened=-1;t.run(9000);CHECK(t.g.opened==-1);
+  if(variant==2)t.g.s.duel=true;
+  if(variant==3)t.g.s.state=1;
+  if(variant==4)t.g.s.score=701;
+  if(variant==5)t.g.s.slot=4;
+  t.run(300);
+  t.r.start(variant==6?7:8,t.g.n?Edition::Nights:Edition::Deluxe,0,1,"bjorn",t.now,variant==7);
+  t.run(2900);CHECK(t.g.opened==-1);
+  t.run(900);
+  if(variant>=2){CHECK(t.g.opened==-1);continue;}
+  CHECK(t.g.opened==1&&t.r.phase==Phase::Loading);
+  t.picker(0,1);t.run(2300);
+  CHECK(t.g.tile==0&&t.g.plays==2);
+  t.g.s.state=1;t.g.s.power=SuperGuide;t.run(1200);
+  CHECK(t.r.phase==Phase::Playing&&t.r.score==0);
+ }
+ std::puts("PASS finished board handoff, changed character, stale and active board protection");
  for(int editionIndex=0;editionIndex<2;++editionIndex){
   const bool nights=editionIndex!=0;T t;t.g.n=nights;
   const int count=nights?12:11;

@@ -153,7 +153,7 @@ namespace PinParty.Match {
         static string Describe(RoundAssignment r, RoundStatus s) {
             string map = r.MapName ?? "the agreed map", who = r.CharacterName ?? "your character";
             switch (s.Phase) {
-                case "menu": return "Return to the main menu. PinParty opens the map from there.";
+                case "menu": return "Opening " + map + " from results or the main menu. If stuck, return to the main menu.";
                 case "waiting": return "Open " + (r.Game == "nights" ? "Peggle Nights" : "Peggle Deluxe") + " from Steam.";
                 case "choose-map": return (s.Error == "character-mismatch" ? "That wasn't " + who + ". Open " : "In Quick Play, open ") + map + (s.Error == "character-mismatch" ? " again and choose " : " and choose ") + who + ".";
                 case "loading": return "Opening " + map + ".";

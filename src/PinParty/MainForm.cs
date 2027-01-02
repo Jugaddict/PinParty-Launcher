@@ -84,7 +84,7 @@ namespace PinParty
             periodic.Tick += async (s, e) => await Run(() => CheckVersion(false));
             match = new MatchHost(companion, Path.Combine(Companion.AppFolder, "PinPartyBridge.dll"));
             var autoSelect = new CheckBox {
-                Text = "Auto-select lobby map and character from the main menu (next round)",
+                Text = "Auto-select the lobby map and character after everyone is ready",
                 Checked = true, ForeColor = Gold
             };
             autoSelect.SetBounds(24, 510, 552, 36);
