@@ -7,7 +7,9 @@ PINPARTY
 4. In the lobby, choose Connect companion. Keep PinParty open while you play.
 5. Start Peggle from Steam. Wait at the main menu with Quick Play unlocked.
    When everyone is ready, PinParty selects the lobby board and character.
-   Leave the completed results screen open. After scores lock, pick your
+   Keep the results screen open while bonuses count. PinParty posts the
+   live score and locks it after six seconds of stable results. Wait for
+   the lobby to confirm the lock before leaving results. After scores lock, pick your
    character in the lobby and ready up again. If a board does not load,
    return to the main menu. To select manually, uncheck
    Auto-select. PinParty remembers your preference. Change it while

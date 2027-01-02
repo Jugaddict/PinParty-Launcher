@@ -40,6 +40,19 @@ class Program {
         if (args.Length == 3 && args[0] == "--several") return Several(args[1], args[2]);
         if (args.Length == 6 && args[0] == "--play") return Play(args);
         Rules(); Website(); SwitchTests();
+        var host = new Games { link = new Link() };
+        using (var r = new RoundRunner(host, new Pc())) {
+            r.Assign(R("fast")); r.Tick();
+            host.link.next = new RoundStatus { Phase="finished", Score=88000, Final=true, MapConfirmed=true, CharacterConfirmed=true };
+            r.Tick();
+            while (r.Peek().Value.Value.Phase!="playing") r.Acknowledge(r.Peek().Value.Key);
+            var start=r.Peek().Value;
+            Check(start.Value.Score==0 && !start.Value.Final,"fresh start after missed updates");
+            r.Acknowledge(start.Key);
+            var final=r.Peek().Value;
+            Check(final.Value.Final && final.Value.Score==88000 && r.Peek().Value.Key==final.Key,"retry keeps full final");
+        }
+        Console.WriteLine("PASS missed polling interval and final score retry");
         Console.WriteLine("PASS launch, assignment, errors, reconnection and website messages");
         return 0;
     }
@@ -89,9 +102,9 @@ class Program {
         run.Acknowledge(zero + 1); Check(run.Peek().Value.Key == zero, "retry keeps its number"); run.Acknowledge(zero);
         games.link.next = new RoundStatus { Phase = "playing", Score = 900 }; run.Tick();
         Check(run.Peek().Value.Value.Score == 900 && run.Peek().Value.Key == zero + 2, "replaced scores are skipped"); games.link.next = new RoundStatus { Phase = "playing", Score = 500 };
-        run.Tick(); run.Assign(R("b")); Check(run.Status.Score == 500, "same round is not restarted");
+        run.Tick(); run.Assign(R("b")); Check(run.Status.Score == 900, "lower readings ignored");
         games.link.alive = false; games.link = null; run.Tick();
-        Check(run.Status.Error == "closed" && run.Status.Score == 500, "keeps score when the game closes");
+        Check(run.Status.Error == "closed" && run.Status.Score == 900, "keeps score when the game closes");
         var link = games.link = new Link(); run.Assign(R("c")); run.Tick(); run.Assign(null); Check(link.stops == 1 && run.Round == null, "stop");
         pc.have.Clear(); run.Assign(R("d", "akari")); Check(run.Status.Error == "character-missing", "missing Akari");
         run.Assign(new RoundAssignment { Id = "e", Game = "nights", MapId = "moonfall-shrine", Character = "kat" }); Check(run.Status.Error == "map-missing", "missing map");

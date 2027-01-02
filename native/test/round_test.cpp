@@ -29,6 +29,18 @@ struct T{
  }
 };
 int main(){
+ {T t;t.picker(1,2);t.g.s.state=1;t.g.s.power=Pyramid;
+  t.r.start(42,Edition::Nights,1,2,"kat",t.now);t.run(500);
+  CHECK(t.r.phase==Phase::Playing&&t.r.score==0&&t.g.plays==0);
+  t.g.s.score=510;t.run(400);CHECK(t.r.score==510);
+  t.g.s.state=LevelDone;t.run(5800);CHECK(t.r.flags&COUNTING_BONUSES);
+  t.g.s.score=750;t.run(400);CHECK(t.r.phase==Phase::Playing&&t.r.score==750);
+  t.g.s.score=-1;t.run(8000);CHECK(t.r.phase==Phase::Playing);
+  t.g.s.score=930;t.run(5800);CHECK(t.r.phase==Phase::Playing);
+  t.run(900);CHECK(t.r.phase==Phase::Finished&&t.r.score==930&&!(t.r.flags&COUNTING_BONUSES));}
+ {T t;t.picker(0,0);t.g.s.state=1;t.g.s.score=100;t.r.start(1,Edition::Nights,0,0,"kat",t.now);
+  t.run(5000);CHECK(t.r.phase==Phase::Menu&&t.g.plays==0&&t.r.score<0);}
+ std::puts("PASS fresh board detection, late bonus, unreadable total and final lock");
  {T t;t.picker(1,1);t.r.start(9,Edition::Nights,1,2,"kat",t.now);
   t.run(4200);CHECK(t.g.opened==-1&&t.g.tile==-1);
   t.picker(1,2);t.g.s.duel=true;t.run(4200);CHECK(t.g.tile==-1);
@@ -100,7 +112,7 @@ int main(){
   CHECK(t.r.phase==Phase::Playing&&t.r.flags==CONFIRMED_CHARACTER);}
  {T t;t.toPlay("kat",Pyramid);t.g.s.score=900;t.run(500);t.g.s.score=0;t.run(100);CHECK(t.r.error==Error::Restarted&&t.r.score==900);}
  {T t;t.toPlay("akari",SuperGuide);t.g.s.score=700;t.g.s.state=LevelDone;t.run(1000);t.g.s.state=InitLevel;t.g.s.score=0;t.run(100);
-  CHECK(t.r.phase==Phase::Finished&&t.r.score==700&&!t.g.akari);}
+  CHECK(t.r.phase==Phase::Failed&&t.r.error==Error::ScoreUnavailable&&t.r.score==700&&!t.g.akari);}
  {T t;t.toPlay("kat",Pyramid);t.g.s.stage=4;t.run(100);CHECK(t.r.error==Error::WrongMap);}
  {T t;t.toPlay("kat",Pyramid);t.g.s={};t.run(100);CHECK(t.r.error==Error::BoardClosed);}
  {T t;t.g.s.score=400;t.r.start(1,Edition::Nights,0,0,"bjorn",t.now);t.run(3500);t.picker(0,1);t.run(100);CHECK(t.r.error==Error::WrongMap);}

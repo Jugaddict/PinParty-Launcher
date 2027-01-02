@@ -95,10 +95,12 @@ namespace PinParty.Match {
 
         void Set(RoundStatus next) {
             if (next.Equals(Status)) return;
+            if (Status.Phase == "playing" && next.Phase == "playing" && next.Score < Status.Score) return;
             // The website opens scoring on a zero. The bridge saw one before it
             // reported "playing", even if the first shot has already landed.
-            if (next.Phase == "playing" && Status.Phase != "playing" && next.Score > 0) {
-                var fresh = next.With("playing"); fresh.Score = 0; Queue(fresh);
+            if (Status.Phase != "playing" && (next.Phase == "playing" && next.Score > 0 ||
+                next.Phase == "finished" && next.Final && next.Score.HasValue)) {
+                var fresh = next.With("playing"); fresh.Score = 0; fresh.Final = fresh.CountingBonuses = false; Queue(fresh);
             }
             Status = next; Queue(next);
         }
@@ -109,7 +111,7 @@ namespace PinParty.Match {
         public KeyValuePair<int, RoundStatus>? Peek() {
             while (unsent.Count > 1) {
                 var waiting = unsent.ToArray();
-                if (waiting[0].Value.Phase != "playing" || waiting[1].Value.Phase != "playing" || waiting[0].Value.Score == 0) break;
+                if (waiting[0].Value.Phase != "playing" || waiting[1].Value.Phase != "playing" || waiting[0].Value.Score == 0 && waiting[1].Value.Score != 0) break;
                 unsent.Dequeue();
             }
             return unsent.Count == 0 ? (KeyValuePair<int, RoundStatus>?)null : unsent.Peek();

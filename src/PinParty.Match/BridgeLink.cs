@@ -108,7 +108,7 @@ namespace PinParty.Match {
                 int score = unchecked((int)data[5]);
                 return new RoundStatus {
                     Phase = Phases[data[2]], Error = data[3] < Errors.Length ? Errors[data[3]] : "fault",
-                    MapConfirmed = (data[4] & 1) != 0, CharacterConfirmed = (data[4] & 2) != 0, Experimental = (data[4] & 4) != 0,
+                    MapConfirmed = (data[4] & 1) != 0, CharacterConfirmed = (data[4] & 2) != 0, Experimental = (data[4] & 4) != 0, CountingBonuses = (data[4] & 8) != 0,
                     Score = score < 0 ? (int?)null : score, Final = data[2] == 7
                 };
             }
