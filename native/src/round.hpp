@@ -34,6 +34,14 @@ class Round{
  const void *board=nullptr,*logic=nullptr;
  uint32_t since=0,stable=0,changed=0;
  int wantStage=-1,wantSlot=-1,candidate=-1,repeats=0;
+ // Keep one completed Quick Play result across the lobby's idle interval.
+ // Any screen change permanently invalidates the shortcut for this board.
+ Snapshot result{};
+ uint32_t resultRound=0;
+ bool sameResult(const Snapshot& s)const{
+  return result.board&&s.board==result.board&&s.logic==result.logic&&s.mode==QUICK_PLAY&&
+    !s.duel&&s.state==LevelDone&&s.stage==result.stage&&s.slot==result.slot&&s.score==result.score;
+ }
  bool pressed=false,ended=false,manual=false,fixedMap=false;
 public:
  uint32_t id=0;
@@ -46,10 +54,11 @@ public:
  bool active()const{return phase!=Phase::Idle&&phase!=Phase::Failed&&phase!=Phase::Finished;}
  bool automatic()const{return active()&&!manual;} // it picks the map and character itself
  void stop(){release();id=0;phase=Phase::Idle;error=Error::None;}
- void fail(Error e){release();phase=Phase::Failed;error=e;}
+ void fail(Error e){result={};release();phase=Phase::Failed;error=e;}
 
  void start(uint32_t round,Edition edition,int stage,int slot,const char* character,uint32_t now,bool byHand=false){
   if(!byHand)game.disable();else release();
+  if(byHand||stage<0||round==resultRound)result={};
   manual=byHand;
   id=round;error=Error::None;flags=0;score=candidate=-1;repeats=0;
   board=logic=nullptr;seenStage=seenSlot=-1;power=0;pressed=ended=false;
@@ -64,15 +73,19 @@ public:
  }
 
  void tick(uint32_t now){
+  if(result.board&&!sameResult(game.read()))result={};
   if(!active())return;
   Snapshot s=game.read();
   if(s.board){seenStage=s.stage;seenSlot=s.slot;}
   switch(phase){
    case Phase::Menu:
     if(now-since>180000)return fail(Error::MenuTimeout);
-    if(s.board||!s.atMenu){stable=0;return;}
+    if(!sameResult(s)&&(s.board||!s.atMenu)){stable=0;return;}
     if(!stable){stable=now?now:1;return;}
     if(now-stable<3000)return;
+    // A new assignment is only issued after the lobby locks scores and all
+    // players ready again. Consume the shortcut before opening the next board.
+    result={};
     enter(Phase::Loading,now);
     return game.openBoard(wantStage,wantSlot);
    case Phase::ChooseMap:
@@ -87,7 +100,7 @@ public:
    case Phase::Loading:
     if(now-since>30000)return fail(Error::MapUnavailable);
     if(!s.board||s.state!=CharacterDialog)return;
-    if(!mapMatches(s))return fail(Error::WrongMap);
+    if(s.duel||!mapMatches(s))return fail(Error::WrongMap);
     flags|=CONFIRMED_MAP;
     return claim(s,now);
    default:break;
@@ -159,7 +172,12 @@ private:
   if(s.state!=LevelDone){changed=now;return;}
   // Bonuses are still being added when the level ends. Wait for the total to settle.
   ended=true;
-  if(now-changed>=6000)finish(now);
+  if(now-changed>=6000){
+   if(!manual&&s.score==score&&score>=0&&s.board&&s.logic&&!s.duel){
+    result=s;resultRound=id;
+   }
+   finish(now);
+  }
  }
  void finish(uint32_t now){release();enter(Phase::Finished,now);}
  // Accept a value after three equal readings. The first must be a fresh zero.

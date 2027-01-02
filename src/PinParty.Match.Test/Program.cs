@@ -205,14 +205,14 @@ class Program {
 
     static int Attach(string dll, string game) {
         int bad = 0;
-        foreach (var test in new[] { "akari", "kat", "locked", "custom", "shrine", "button" }) {
-            using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(game, test == "locked" ? "--locked" : test == "button" ? "--manual" : "") { UseShellExecute = false, RedirectStandardOutput = true }))
-            using (var run = new RoundRunner(new SteamGames(dll), new Pc { single = test == "shrine" }) { Automatic = true }) {
+        foreach (var test in new[] { "akari", "kat", "locked", "custom", "shrine", "handoff", "button" }) {
+            using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(game, test == "handoff" ? "--hold-results" : test == "locked" ? "--locked" : test == "button" ? "--manual" : "") { UseShellExecute = false, RedirectStandardOutput = true }))
+            using (var run = new RoundRunner(new SteamGames(dll), new Pc { single = test == "shrine" || test == "handoff" }) { Automatic = true }) {
                 string heard = "";
                 p.OutputDataReceived += (o, e) => { if (e.Data != null) heard += e.Data + "\n"; };
                 p.BeginOutputReadLine(); Thread.Sleep(1500);
                 if (test == "button") { if (!Button(run, p, () => heard)) { bad++; Console.WriteLine(heard); } if (!p.HasExited) p.Kill(); continue; }
-                var round = R(test, test == "locked" || test == "custom" ? "hu" : test == "shrine" ? "kat" : test); round.Stage = 2; round.Slot = 3;
+                var round = R(test, test == "locked" || test == "custom" ? "hu" : test == "shrine" || test == "handoff" ? "kat" : test); round.Stage = 2; round.Slot = 3;
                 if (test == "custom" || test == "shrine") { round.Stage = round.Slot = -1; round.MapId = "moonfall-shrine"; }
                 run.Assign(round);
                 string trail = "", last = null; int top = -1; var end = DateTime.UtcNow.AddSeconds(test == "custom" ? 6 : 35);
@@ -227,6 +227,21 @@ class Program {
                 // Everyone else's must reach the game unchanged.
                 if (test == "akari") ok &= heard.Contains(Mini) && !heard.Contains("activate");
                 if (test == "akari") ok &= !heard.Contains("registers lost");
+                if (test == "handoff" && ok) {
+                    run.Assign(null);
+                    for (int i=0;i<20;++i) { run.Tick(); Thread.Sleep(100); }
+                    ok &= !heard.Contains("GAME menu") && !heard.Contains("GAME board 12 0");
+                    var second = new RoundAssignment { Id="next", Game="nights", MapId="moonfall-shrine", Character="akari" };
+                    run.Assign(second);
+                    end=DateTime.UtcNow.AddSeconds(35);
+                    while(DateTime.UtcNow<end && !run.Status.Final && run.Status.Phase!="failed"){
+                        run.Assign(second); run.Tick(); Thread.Sleep(100);
+                    }
+                    ok &= run.Status.Final && run.Status.MapConfirmed && run.Status.CharacterConfirmed &&
+                        run.Status.Score == 125000 && heard.Contains(Mini) && heard.Contains("GAME board 12 0") &&
+                        heard.IndexOf("GAME board 12 0",StringComparison.Ordinal)==heard.LastIndexOf("GAME board 12 0",StringComparison.Ordinal) && !heard.Contains("GAME menu");
+                    Console.WriteLine((ok ? "PASS" : "FAIL")+" results to Moonfall and Mini Akari in same game window");
+                }
                 if (test == "shrine") ok &= heard.Contains("GAME board 12 0");
                 if (test == "kat") ok &= heard.Contains("GAME power 0 0") && !heard.Contains("mini") && !heard.Contains("teleport") && !heard.Contains("activate");
                 if (!ok) { bad++; Console.WriteLine(heard); }

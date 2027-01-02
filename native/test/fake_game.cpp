@@ -15,6 +15,7 @@ __declspec(allocate(".peggle")) static unsigned char image[0x300000]={0};
 static Bytes app,board,logic;
 static HWND wnd;
 static int tile=-1,phase,ticks,shots;
+static bool holdResults;
 static bool manual; // --manual: the "player" opens a board without PinParty
 static bool locked; // --locked: every character but the first is unavailable
 static const int powers[]={1,3,6,4,5,2,9,12,13,7,14};
@@ -24,7 +25,7 @@ static void say(const char* s,int a=0,int b=0){printf("GAME %s %d %d\n",s,a,b);f
 static void noBalls();
 static void __fastcall showBoard(Bytes a,void*,int,int){
  board=(Bytes)calloc(1,0x1000);logic=(Bytes)calloc(1,0x1000);
- at(board,0x720)=(int)logic;at(a,0x864)=(int)board;at(logic,4)=8;phase=1;ticks=0;tile=manual?2:0;noBalls();
+ at(board,0x720)=(int)logic;at(a,0x864)=(int)board;at(logic,4)=8;phase=1;ticks=0;shots=0;tile=manual?2:0;noBalls();
  say("board",at(a,0x7f8),at(a,0x7fc));
 }
 // Balls: a list on the board, and the few ball and picture functions the bridge uses.
@@ -158,7 +159,7 @@ static void CALLBACK play(HWND,UINT,UINT_PTR,DWORD){
    case 3:score(25000);((Turn)0x46B950)(logic,0);break;
    case 4:at(logic,4)=5;score(75000);break;
    case 5:score(125000);break;
-   case 12:((Close)0x466E80)(logic,0);at(app,0x864)=0;phase=0;shots=0;say("menu");break;
+   case 12:if(holdResults)break;((Close)0x466E80)(logic,0);at(app,0x864)=0;phase=0;shots=0;say("menu");break;
   }
  }
 }
@@ -174,6 +175,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM l){
 static LONG WINAPI crashed(EXCEPTION_POINTERS* e){say("crash",(int)e->ExceptionRecord->ExceptionAddress,(int)e->ExceptionRecord->ExceptionCode);ExitProcess(3);}
 int main(int argc,char** argv){
  SetUnhandledExceptionFilter(crashed);
+ holdResults=argc>1&&!strcmp(argv[1],"--hold-results");
  manual=argc>1&&!strcmp(argv[1],"--manual");
  locked=manual||(argc>1&&!strcmp(argv[1],"--locked"));
  if((unsigned)image>0x42E000||(unsigned)image+sizeof image<0x6D0000){say("memory",(int)image);return 1;}
