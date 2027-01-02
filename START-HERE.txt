@@ -10,7 +10,9 @@ PINPARTY
    Leave the completed results screen open. After scores lock, pick your
    character in the lobby and ready up again. If a board does not load,
    return to the main menu. To select manually, uncheck
-   Auto-select before readying up. For Moonfall Shrine automatic selection
+   Auto-select. PinParty remembers your preference. Change it while
+   waiting for a map or before readying up. Once loading starts, a change
+   applies to the next round. For Moonfall Shrine automatic selection
    assumes the original Moonfall.pak is the only installed level pack.
    If prompted, choose the board and character by hand in Quick Play.
 

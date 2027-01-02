@@ -54,6 +54,8 @@ namespace PinParty.Match {
         public bool Automatic;
         public volatile bool AutoSelect;
         bool selected;
+        int originalStage, originalSlot;
+        public bool SelectingAutomatically => begun && Round != null ? !Round.ByHand : Automatic || AutoSelect;
 
         public RoundAssignment Round { get; private set; }
         public RoundStatus Status { get; private set; }
@@ -73,7 +75,7 @@ namespace PinParty.Match {
             Round = next; Status = new RoundStatus(); sequence = 0; unsent.Clear();
             launched = begun = false; since = clock();
             if (next == null) return;
-            selected = Automatic || AutoSelect;
+            originalStage = next.Stage; originalSlot = next.Slot;
             Queue(Status);
             string problem = Check(next);
             if (problem != null) Set(Status.With("failed", problem));
@@ -140,7 +142,20 @@ namespace PinParty.Match {
                 linkGame = Round.Game;
                 Set(Status.With("attaching"));
             }
+            // Read the latest phase before applying a pending preference. Never
+            // restart a loading board, picker, live score or completed round.
+            if (begun) {
+                var seen = link.Read();
+                if (seen != null) Set(seen);
+                if (selected == (Automatic || AutoSelect) ||
+                    (Status.Phase != "menu" && Status.Phase != "choose-map")) return;
+                link.Stop();
+                begun = false;
+                Set(new RoundStatus());
+            }
             if (!begun) {
+                selected = Automatic || AutoSelect;
+                Round.Stage = originalStage; Round.Slot = originalSlot;
                 begun = true;
                 Round.ByHand = !selected;
                 if (Round.Stage < 0) {
@@ -153,8 +168,6 @@ namespace PinParty.Match {
                 link.Begin(Round);
                 return;
             }
-            var seen = link.Read();
-            if (seen != null) Set(seen);
         }
 
         DateTime nextLook;

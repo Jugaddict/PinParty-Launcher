@@ -29,6 +29,11 @@ struct T{
  }
 };
 int main(){
+ {T t;t.picker(1,1);t.r.start(9,Edition::Nights,1,2,"kat",t.now);
+  t.run(4200);CHECK(t.g.opened==-1&&t.g.tile==-1);
+  t.picker(1,2);t.g.s.duel=true;t.run(4200);CHECK(t.g.tile==-1);
+  t.g.s.duel=false;t.run(2500);CHECK(t.g.opened==-1&&t.g.tile==3&&t.g.plays==1);}
+ std::puts("PASS matching picker auto-selection and wrong-board protection");
  for(int variant=0;variant<8;++variant){
   T t;t.g.n=variant!=1;
   t.toPlay("kat",Pyramid);

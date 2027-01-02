@@ -118,6 +118,20 @@ class Program {
             r.AutoSelect = false; r.Assign(R("f")); r.Tick();
             Check(games.link.begun.ByHand && games.launches == 0, "manual setting");
         }
+        var waiting = new Games();
+        using (var r = new RoundRunner(waiting,pc)) {
+            r.Assign(R("waiting")); r.Tick(); r.AutoSelect=true;
+            var link = waiting.link = new Link(); r.Tick();
+            Check(!link.begun.ByHand, "setting changed before game opened");
+            link.next = new RoundStatus { Phase="menu" }; r.AutoSelect=false; r.Tick();
+            Check(link.stops==1 && link.begun.ByHand, "switch off at menu");
+            link.next = new RoundStatus { Phase="choose-map" }; r.AutoSelect=true; r.Tick();
+            Check(link.stops==2 && !link.begun.ByHand, "switch on before picking");
+            link.next = new RoundStatus { Phase="playing", Score=120 }; r.AutoSelect=false; r.Tick();
+            Check(link.stops==2 && r.Status.Score==120 && r.SelectingAutomatically, "never interrupt live board");
+            r.Assign(R("next"));r.Tick();Check(link.begun.ByHand, "deferred choice applied");
+        }
+        Console.WriteLine("PASS live Auto-select preference before launch, menu, manual picker and play");
         Console.WriteLine("PASS consecutive map selection, fallback and invalid positions");
     }
 

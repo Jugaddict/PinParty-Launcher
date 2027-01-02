@@ -119,7 +119,8 @@ namespace PinParty.Match {
                 games[edition] = new Dictionary<string, object> { { "installed", here },
                     { "components", here ? installed.Components(edition) : new Dictionary<string, string>() } };
             }
-            var message = new Dictionary<string, object> { { "v", 1 }, { "action", action }, { "app", installed.AppVersion }, { "games", games } };
+            var message = new Dictionary<string, object> { { "v", 1 }, { "action", action }, { "app", installed.AppVersion }, { "games", games },
+                { "autoSelect", runner.AutoSelect }, { "autoActive", runner.SelectingAutomatically } };
             if (token != null && action != "pair") message["token"] = token;
             return message;
         }
@@ -155,7 +156,8 @@ namespace PinParty.Match {
             switch (s.Phase) {
                 case "menu": return "Opening " + map + " from results or the main menu. If stuck, return to the main menu.";
                 case "waiting": return "Open " + (r.Game == "nights" ? "Peggle Nights" : "Peggle Deluxe") + " from Steam.";
-                case "choose-map": return (s.Error == "character-mismatch" ? "That wasn't " + who + ". Open " : "In Quick Play, open ") + map + (s.Error == "character-mismatch" ? " again and choose " : " and choose ") + who + ".";
+                case "choose-map": if (r.ByHand && r.Stage < 0) return "Custom pack position unknown. Open " + map + " in Quick Play.";
+                return (s.Error == "character-mismatch" ? "That wasn't " + who + ". Open " : "In Quick Play, open ") + map + (s.Error == "character-mismatch" ? " again and choose " : " and choose ") + who + ".";
                 case "loading": return "Opening " + map + ".";
                 case "choosing": return !r.ByHand ? "Selecting " + who + " on " + map + "." : "Choose " + who + ", then press Play.";
                 case "playing": return "Playing. Score " + (s.Score ?? 0).ToString("N0") + ".";

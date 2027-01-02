@@ -64,6 +64,39 @@ Check 'first copy still running' (-not $app.HasExited)
 $app.CloseMainWindow() | Out-Null
 Check 'window closes' ($app.WaitForExit(10000))
 
+# Exercise the actual WinForms checkbox twice across fresh app instances.
+$toggleTest = @'
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+foreach ($expected in 'On','Off') {
+    $app = Start-Process $args[0] -PassThru
+    try {
+        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        $box = $null
+        do {
+            Start-Sleep -Milliseconds 300
+            $app.Refresh()
+            if (!$app.MainWindowHandle.ToInt64()) { continue }
+            $form = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+            $box = $form.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) |
+                Where-Object { $_.Current.Name -like 'Auto-select*' } | Select-Object -First 1
+        } while (!$box -and [DateTime]::UtcNow -lt $deadline)
+        if (!$box) { throw 'Auto-select checkbox missing' }
+        $toggle = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        if ($toggle.Current.ToggleState.ToString() -ne $expected) { throw 'Unexpected initial checkbox state' }
+        $toggle.Toggle()
+        Start-Sleep -Milliseconds 600
+        if ($toggle.Current.ToggleState.ToString() -eq $expected) { throw 'Checkbox did not change' }
+    } finally {
+        $app.CloseMainWindow() | Out-Null
+        if (!$app.WaitForExit(10000)) { throw 'Window did not close' }
+    }
+}
+'@
+Set-Content "$work/check-toggle.ps1" $toggleTest
+powershell.exe -NoProfile -File "$work/check-toggle.ps1" $exe
+Check 'Auto-select toggles off, persists across restart and toggles on' ($LASTEXITCODE -eq 0)
+
 # A later version with a changed map.
 $stage = "$work\PinParty"
 $newMap = "$stage\content\nights\Moonfall.pak"
