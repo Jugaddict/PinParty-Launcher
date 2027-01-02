@@ -67,35 +67,31 @@ Check 'window closes' ($app.WaitForExit(10000))
 # Exercise the actual WinForms checkbox twice across fresh app instances.
 $toggleTest = @'
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-foreach ($expected in 'On','Off') {
-    $app = Start-Process $args[0] -PassThru
-    try {
-        $deadline = [DateTime]::UtcNow.AddSeconds(15)
-        $box = $null
-        do {
-            Start-Sleep -Milliseconds 300
-            $app.Refresh()
-            if (!$app.MainWindowHandle.ToInt64()) { continue }
-            $form = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
-            $box = $form.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) |
-                Where-Object { $_.Current.Name -like 'Auto-select*' } | Select-Object -First 1
-        } while (!$box -and [DateTime]::UtcNow -lt $deadline)
-        if (!$box) { throw 'Auto-select checkbox missing' }
-        $toggle = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
-        if ($toggle.Current.ToggleState.ToString() -ne $expected) { throw 'Unexpected initial checkbox state' }
-        $toggle.Toggle()
-        Start-Sleep -Milliseconds 600
-        if ($toggle.Current.ToggleState.ToString() -eq $expected) { throw 'Checkbox did not change' }
-    } finally {
-        $app.CloseMainWindow() | Out-Null
-        if (!$app.WaitForExit(10000)) { throw 'Window did not close' }
-    }
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$asm = [Reflection.Assembly]::LoadFrom($args[0])
+$companion = [Activator]::CreateInstance($asm.GetType('PinParty.Companion'))
+$form = [Activator]::CreateInstance($asm.GetType('PinParty.MainForm'), [object[]]@($companion,$null))
+try {
+    $box = $form.Controls | Where-Object { $_ -is [System.Windows.Forms.CheckBox] -and $_.Text -like 'Auto-select*' } | Select-Object -First 1
+    if (!$box) { throw 'Auto-select checkbox missing' }
+    $expected = $args[1] -eq 'On'
+    if ($box.Checked -ne $expected) { throw 'Unexpected initial checkbox state' }
+    $box.AccessibilityObject.DoDefaultAction()
+    if ($box.Checked -eq $expected) { throw 'Checkbox did not change' }
+    $match = $form.GetType().GetField('match',[Reflection.BindingFlags]'NonPublic,Instance').GetValue($form)
+    if ($match.AutoSelect -ne $box.Checked) { throw 'Match host ignored checkbox' }
+    if ((Test-Path "$env:LOCALAPPDATA\\PinParty\\manual-selection") -eq $box.Checked) { throw 'Incorrect saved setting' }
+    Write-Host "PASS Auto-select updated match host and saved setting from $($args[1])"
+} finally {
+    $form.Dispose()
 }
 '@
 Set-Content "$work/check-toggle.ps1" $toggleTest
-powershell.exe -NoProfile -File "$work/check-toggle.ps1" $exe
-Check 'Auto-select toggles off, persists across restart and toggles on' ($LASTEXITCODE -eq 0)
+foreach ($initial in 'On','Off') {
+    & "$env:windir\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -STA -NoProfile -File "$work/check-toggle.ps1" $exe $initial
+    Check "Auto-select persisted across restart, initially $initial" ($LASTEXITCODE -eq 0)
+}
 
 # A later version with a changed map.
 $stage = "$work\PinParty"
