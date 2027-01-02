@@ -43,7 +43,9 @@ namespace PinParty
         public bool SingleMoonfallPack()
         {
             var folder = GameFolder("nights");
-            if (folder == null || Pending) return false;
+            // Pending means disk writes are deferred. A running game can still
+            // use the original pack when both its report and bytes match.
+            if (folder == null || !Components("nights").ContainsKey("moonfall-shrine")) return false;
             try
             {
                 var dir = Path.Combine(folder, "levelpacks");

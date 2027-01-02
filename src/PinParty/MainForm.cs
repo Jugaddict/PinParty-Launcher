@@ -83,14 +83,26 @@ namespace PinParty
             Add("View releases", 438, 444, 138, 38, () => { Open(Releases); return Task.CompletedTask; });
             periodic.Tick += async (s, e) => await Run(() => CheckVersion(false));
             match = new MatchHost(companion, Path.Combine(Companion.AppFolder, "PinPartyBridge.dll"));
+            var manualFlag = Path.Combine(Companion.DataFolder, "manual-selection");
             var autoSelect = new CheckBox {
                 Text = "Auto-select the lobby map and character after everyone is ready",
-                Checked = true, ForeColor = Gold
+                Checked = !File.Exists(manualFlag), ForeColor = Gold
             };
             autoSelect.SetBounds(24, 510, 552, 36);
             Controls.Add(autoSelect);
             match.AutoSelect = autoSelect.Checked;
-            autoSelect.CheckedChanged += (s, e) => match.AutoSelect = autoSelect.Checked;
+            autoSelect.CheckedChanged += (s, e) =>
+            {
+                match.AutoSelect = autoSelect.Checked;
+                message.Text = (autoSelect.Checked ? "Auto-select on. " : "Manual selection on. ") +
+                    "Applies while waiting or to the next round if already loading.";
+                try
+                {
+                    if (!autoSelect.Checked) AtomicFile.Write(manualFlag, "manual");
+                    else if (File.Exists(manualFlag)) File.Delete(manualFlag);
+                }
+                catch (Exception ex) when (IsExpected(ex)) { message.Text = "Selection changed for this session only. " + ex.Message; }
+            };
             match.StatusChanged += line => OnWindow(() => lobby.Text = line);
 
             Shown += async (s, e) => await Run(() => Start(link));

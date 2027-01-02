@@ -80,6 +80,12 @@ public:
   switch(phase){
    case Phase::Menu:
     if(now-since>180000)return fail(Error::MenuTimeout);
+    // Players may already have opened the requested Quick Play board.
+    // Claim only a matching character picker, never a running game.
+    if(s.board&&s.logic&&!s.duel&&s.state==CharacterDialog&&mapMatches(s)){
+     flags|=CONFIRMED_MAP;
+     return claim(s,now);
+    }
     if(!sameResult(s)&&(s.board||!s.atMenu)){stable=0;return;}
     if(!stable){stable=now?now:1;return;}
     if(now-stable<3000)return;
