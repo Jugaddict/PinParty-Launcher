@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- .NET Framework 4.8 is part of Windows 10 and 11, so players install nothing extra. -->
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <!-- 32-bit because the games are 32-bit. -->
+    <PlatformTarget>x86</PlatformTarget>
+    <AssemblyName>PinParty</AssemblyName>
+    <RootNamespace>PinParty</RootNamespace>
+    <AssemblyTitle>PinParty</AssemblyTitle>
+    <Description>PinParty companion for Peggle Deluxe and Peggle Nights</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>PinParty.ico</ApplicationIcon>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Net.Http" />
+    <ProjectReference Include="../PinParty.Core/PinParty.Core.csproj" />
+    <ProjectReference Include="../PinParty.Match/PinParty.Match.csproj" />
+  </ItemGroup>
+</Project>

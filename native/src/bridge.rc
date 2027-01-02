@@ -1,0 +1,4 @@
+101 BITMAP "akari.bmp"
+201 BITMAP "akari_portrait.bmp"
+202 BITMAP "akari_label.bmp"
+301 RCDATA "mini_akari.argb"

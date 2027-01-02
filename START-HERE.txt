@@ -1,0 +1,30 @@
+PINPARTY
+
+1. Unzip this whole folder somewhere permanent, such as Documents.
+2. Close Peggle, then open PinParty.exe. It finds your Steam games and adds
+   PinParty's map to Peggle Nights.
+3. When it says "You're ready to play", choose Open PinParty.
+4. In the lobby, choose Connect companion. Keep PinParty open while you play.
+5. Start Peggle from Steam. Wait at the main menu with Quick Play unlocked.
+   When everyone is ready, PinParty selects the lobby board and character.
+   Keep the results screen open while bonuses count. PinParty posts the
+   live score and locks it after six seconds of stable results. Wait for
+   the lobby to confirm the lock before leaving results. After scores lock, pick your
+   character in the lobby and ready up again. If a board does not load,
+   return to the main menu. To select manually, uncheck
+   Auto-select. PinParty remembers your preference. Change it while
+   waiting for a map or before readying up. Once loading starts, a change
+   applies to the next round. For Moonfall Shrine automatic selection
+   assumes the original Moonfall.pak is the only installed level pack.
+   If prompted, choose the board and character by hand in Quick Play.
+
+PinParty is unsigned, so Windows may warn about an unknown publisher. If your
+antivirus names a threat, stop, leave the file quarantined and report the name.
+
+Open PinParty directly to check for map updates automatically. Keep it
+open and close Peggle to finish installing them. New character and app
+notices appear at the bottom. Choose View releases for the portable ZIP.
+
+New version: close Peggle and PinParty, then unzip it over this folder.
+Remove it: choose "Remove from PC" in PinParty, then delete this folder.
+

@@ -1,0 +1,12 @@
+{
+  "id": "moonfall-shrine",
+  "name": "Moonfall Shrine",
+  "version": "1.0.0",
+  "kind": "map",
+  "editions": ["nights"],
+  "requires": [],
+  "description": "An original 97-peg board with a shrine and two rings of lanterns.",
+  "files": [
+    { "root": "game", "source": "files/Moonfall.pak", "path": "levelpacks/Moonfall.pak", "previous": [] }
+  ]
+}

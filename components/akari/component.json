@@ -1,0 +1,10 @@
+{
+  "id": "akari",
+  "name": "Akari",
+  "version": "0.8.1",
+  "kind": "character",
+  "editions": ["nights"],
+  "requires": ["bridge"],
+  "description": "Green pegs drop a mini Akari from the top as an extra ball.",
+  "files": []
+}
