@@ -64,7 +64,7 @@ namespace PinParty.Match {
             Show("Open your PinParty lobby and choose Connect.");
             while (!stopping) {
                 runner.Tick();
-                if (DateTime.UtcNow >= next || (runner.Unsent > 0 && DateTime.UtcNow >= next.AddSeconds(-1))) {
+                if (DateTime.UtcNow >= next || (runner.Unsent > 0 && DateTime.UtcNow >= next.AddSeconds(-1.2))) {
                     next = DateTime.UtcNow.AddSeconds(Exchange() ? 1.5 : 4);
                 }
                 Thread.Sleep(200);
@@ -92,6 +92,9 @@ namespace PinParty.Match {
                 var reply = Call(report);
                 if (status != null) runner.Acknowledge(status.Value.Key);
                 Apply(reply);
+                var rejected = Name(reply, "rejected");
+                if (rejected != null && rejected != "duplicate" && rejected != "locked" && rejected != "stale-round")
+                    Show("Score sync rejected (" + rejected + "). Check the lobby before continuing.");
                 return true;
             } catch (WebException e) {
                 var http = e.Response as HttpWebResponse;
@@ -132,6 +135,7 @@ namespace PinParty.Match {
             };
             if (s.Phase == "failed" && s.Error != null) status["error"] = s.Error;
             if (s.Score != null) status["score"] = s.Score;
+            if (s.CountingBonuses) status["bonuses"] = true;
             if (s.Experimental) status["experimental"] = true;
             return status;
         }
@@ -160,9 +164,10 @@ namespace PinParty.Match {
                 return (s.Error == "character-mismatch" ? "That wasn't " + who + ". Open " : "In Quick Play, open ") + map + (s.Error == "character-mismatch" ? " again and choose " : " and choose ") + who + ".";
                 case "loading": return "Opening " + map + ".";
                 case "choosing": return !r.ByHand ? "Selecting " + who + " on " + map + "." : "Choose " + who + ", then press Play.";
-                case "playing": return "Playing. Score " + (s.Score ?? 0).ToString("N0") + ".";
+                case "playing": return (s.CountingBonuses ? "Counting bonuses. Leave results open. " : "Live score ") + (s.Score ?? 0).ToString("N0") + ".";
                 case "finished": return "Finished with " + (s.Score ?? 0).ToString("N0") + ".";
-                case "failed": return "This round could not be tracked (" + s.Error + ").";
+                case "failed": if(s.Error=="score-unavailable") return "Score unavailable. Enter your final score in the lobby.";
+                    return "This round could not be tracked (" + s.Error + ").";
                 default: return "Setting up your game (" + s.Phase + ").";
             }
         }

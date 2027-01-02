@@ -12,7 +12,7 @@ enum class Error:uint32_t{
  MapUnavailable,WrongMap,MenuTimeout,PickerTimeout,Restarted,BoardClosed,ScoreUnavailable,Fault
 };
 enum class Edition:uint32_t{Unknown,Deluxe,Nights};
-constexpr uint32_t CONFIRMED_MAP=1, CONFIRMED_CHARACTER=2, EXPERIMENTAL_SCORE=4;
+constexpr uint32_t CONFIRMED_MAP=1, CONFIRMED_CHARACTER=2, EXPERIMENTAL_SCORE=4, COUNTING_BONUSES=8;
 
 #pragma pack(push,4)
 struct Command{          // written by PinParty.exe

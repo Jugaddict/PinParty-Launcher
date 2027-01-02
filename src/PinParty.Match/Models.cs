@@ -16,10 +16,10 @@ namespace PinParty.Match {
     public sealed class RoundStatus : IEquatable<RoundStatus> {
         public string Phase = "waiting", Error;
         public int? Score;
-        public bool Final, MapConfirmed, CharacterConfirmed, Experimental;
+        public bool CountingBonuses, Final, MapConfirmed, CharacterConfirmed, Experimental;
 
         public bool Equals(RoundStatus o) {
-            return o != null && Phase == o.Phase && Error == o.Error && Score == o.Score && Final == o.Final &&
+            return o != null && Phase == o.Phase && Error == o.Error && Score == o.Score && Final == o.Final && CountingBonuses == o.CountingBonuses &&
                 MapConfirmed == o.MapConfirmed && CharacterConfirmed == o.CharacterConfirmed && Experimental == o.Experimental;
         }
         public override bool Equals(object o) { return Equals(o as RoundStatus); }

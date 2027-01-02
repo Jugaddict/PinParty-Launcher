@@ -77,6 +77,14 @@ public:
   if(!active())return;
   Snapshot s=game.read();
   if(s.board){seenStage=s.stage;seenSlot=s.slot;}
+  // A paired app may first see the requested board after the picker closed.
+  // Only take over scoring at a verified fresh zero, never interrupt play.
+  if((phase==Phase::Menu||phase==Phase::ChooseMap||phase==Phase::Loading)&&
+     fixedMap&&s.board&&s.logic&&!s.duel&&s.state==1&&mapMatches(s)&&s.score==0&&
+     (hero->custom()?s.custom==hero:!s.custom&&(s.power==0||powerMatches(*hero,s.power)))){
+   manual=true;flags|=CONFIRMED_MAP;board=s.board;logic=s.logic;
+   enter(Phase::Verifying,now);return verify(s,now);
+  }
   switch(phase){
    case Phase::Menu:
     if(now-since>180000)return fail(Error::MenuTimeout);
@@ -111,9 +119,8 @@ public:
     return claim(s,now);
    default:break;
   }
-  // Leaving or restarting after the level has ended is how players dismiss the
-  // results. The total shown there stands, and the next board is not this round.
-  if(ended&&(s.board!=board||s.logic!=logic||s.state!=LevelDone))return finish(now);
+  // Leaving mid-bonus cannot prove that the last subtotal was final.
+  if(ended&&(s.board!=board||s.logic!=logic||s.state!=LevelDone))return fail(Error::ScoreUnavailable);
   // Before scoring starts, a player choosing by hand may back out and try again.
   if(manual&&phase!=Phase::Playing&&(s.board!=board||s.logic!=logic||!mapMatches(s)||s.duel||
    (phase==Phase::Verifying&&s.state==CharacterDialog)))return again(Error::None,now);
@@ -174,11 +181,15 @@ private:
  }
  void play(const Snapshot& s,uint32_t now){
   if(s.score==0&&score>0&&s.state!=LevelDone)return fail(Error::Restarted);
+  if(!ended&&s.state==LevelDone){changed=now;flags|=COUNTING_BONUSES;}
+  // Even one changed or unreadable sample interrupts the settling interval.
+  if(s.score!=score||s.score<0)changed=now;
   if(sample(s.score,now))changed=now;
   if(s.state!=LevelDone){changed=now;return;}
   // Bonuses are still being added when the level ends. Wait for the total to settle.
   ended=true;
-  if(now-changed>=6000){
+  if(now-changed>=6000&&repeats>=3&&s.score==score&&score>=0){
+   flags&=~COUNTING_BONUSES;
    if(!manual&&s.score==score&&score>=0&&s.board&&s.logic&&!s.duel){
     result=s;resultRound=id;
    }
